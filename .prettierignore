@@ -1,0 +1,8 @@
+node_modules
+.next
+out
+build
+.vercel
+coverage
+*.lock
+package-lock.json

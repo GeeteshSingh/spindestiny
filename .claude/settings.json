@@ -1,0 +1,27 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm:*)",
+      "Bash(npx:*)",
+      "Bash(node:*)",
+      "Bash(git:*)",
+      "Bash(docker:*)",
+      "Bash(docker-compose:*)",
+      "Bash(psql:*)",
+      "Bash(ls:*)",
+      "Bash(mkdir:*)",
+      "Bash(cp:*)",
+      "Bash(mv:*)",
+      "Bash(rsync:*)",
+      "Bash(cat:*)",
+      "Bash(echo:*)",
+      "Bash(jq:*)",
+      "Bash(sed:*)",
+      "Bash(grep:*)",
+      "Bash(curl:*)",
+      "Bash(chmod:*)",
+      "Bash(rm:*)"
+    ],
+    "additionalDirectories": ["/home/geeteshsingh/Downloads/spinDestiny"]
+  }
+}

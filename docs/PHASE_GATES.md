@@ -1,0 +1,75 @@
+# SpinDestiny — Phase Gates
+
+> Each phase must meet its acceptance criteria before the next phase begins.
+
+## Phase 0 — Bootstrap
+**Acceptance criteria:**
+- [ ] Git repository initialized with `main` branch
+- [ ] `npm run dev` starts cleanly against Docker Postgres
+- [ ] `npm run lint` passes with zero errors
+- [ ] `npm run typecheck` passes with zero errors
+- [ ] `npm run build` succeeds
+- [ ] `GET /api/health` returns `{ status: "ok" }` with HTTP 200
+- [ ] All doc stubs created
+- [ ] CI workflow committed
+
+## Phase 1 — Design system and routes
+- [ ] All routes return 200 with substantive content
+- [ ] No horizontal overflow at 320/375/390/768/1024/1440px
+- [ ] No console errors in dev
+- [ ] axe-core: zero critical violations on all routes
+- [ ] Lighthouse SEO ≥ 90 on landing page
+
+## Phase 2 — Generation engine
+- [ ] All unit tests pass
+- [ ] 100% of generated characters within attribute bounds
+- [ ] `generateCharacter()` is a pure function (no HTTP/DB)
+- [ ] Migration runs on fresh database
+
+## Phase 3 — Generation API and sessions
+- [ ] Integration tests pass (idempotency, duplicate requests)
+- [ ] Concurrent duplicate requests → exactly one character in DB
+- [ ] Browser refresh mid-spin returns same character
+
+## Phase 4 — Wheel UI and animations
+- [ ] Animation resolves to server-committed result
+- [ ] Double-click does not create two characters
+- [ ] Reduced-motion: no spinning animation fires
+- [ ] Character card consistent after refresh
+- [ ] Full flow completable by keyboard only
+
+## Phase 5 — Leaderboards and sharing
+- [ ] Leaderboard query uses DB index (EXPLAIN ANALYZE verified)
+- [ ] OG preview correct on character pages
+- [ ] 404 for non-existent character IDs
+- [ ] Paginated leaderboard does not load all records
+
+## Phase 6 — Admin
+- [ ] Unauthenticated `/admin` → redirect to `/admin/login`
+- [ ] Every admin mutation records AuditEvent
+- [ ] Playwright E2E: login → moderate → verify leaderboard
+
+## Phase 7 — Privacy, consent, legal, UPI
+- [ ] Donation hidden when env vars absent
+- [ ] Non-essential scripts absent when consent rejected
+- [ ] All legal pages return 200 with real content
+- [ ] Contact form XSS prevention verified
+
+## Phase 8 — Accessibility, security, performance
+- [ ] `npm audit` zero high/critical vulnerabilities
+- [ ] Lighthouse: Performance ≥ 90, Accessibility ≥ 90, Best Practices ≥ 90, SEO ≥ 90
+- [ ] No PII in server logs or public API responses
+
+## Phase 9 — Advertising adapter
+- [ ] With `NEXT_PUBLIC_ADS_ENABLED=false`: zero ad scripts loaded
+- [ ] Game completes normally without ad scripts
+
+## Phase 10 — Full test suite + production build
+- [ ] All unit tests pass (actual run output documented)
+- [ ] All E2E scenarios pass on production build
+- [ ] Zero TypeScript errors
+- [ ] Zero ESLint errors
+
+## Phase 11 — Deployment and launch review
+- [ ] Fresh checkout → local dev works with documented steps
+- [ ] Launch checklist honestly assessed with blockers labeled

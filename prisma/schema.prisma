@@ -1,0 +1,11 @@
+// SpinDestiny — Prisma Schema
+// Phase 0 baseline: datasource + generator only.
+// Models are added in Phase 2 (character generation engine).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
