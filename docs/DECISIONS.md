@@ -238,6 +238,22 @@ Values are read from server configuration with these defaults, validated at star
 ## ADR-019: Name generation is outside the scoring rules
 
 **Date:** 2026-10-10
-**Status:** Proposed (word lists in `docs/NAME_LISTS.md` awaiting owner review)
+**Status:** Approved by owner (2026-10-10), including the word lists in `docs/NAME_LISTS.md`. Not legally cleared; see `LAUNCH_CHECKLIST.md`.
 
 **Decision:** Character names are `{Title} {Given name} the {Epithet}`, each part picked uniformly with the same secure random source. Word lists live in their own module, separate from the rules config, and are **not** part of the rules hash. The generated name is stored as text on the character, so adding, removing or editing list entries never changes existing characters, scores, rarity or leaderboards and does not require a new season.
+
+---
+
+## ADR-020: Partial indexes via Prisma preview feature; id format
+
+**Date:** 2026-10-10
+**Status:** Accepted (implementation choice within approved Phase 2 scope)
+
+**Context:** The approved leaderboard indexes are partial (`WHERE "completedAt" IS NOT NULL AND "hiddenAt" IS NULL`). Indexes added as raw SQL outside the Prisma schema would be reported as drift and dropped by later `prisma migrate dev` runs.
+
+**Decision:**
+
+- Declare the partial indexes in `schema.prisma` using Prisma 7.10's `partialIndexes` preview feature. Verified that it generates `CREATE INDEX … WHERE (…)` as planned. Preview status means syntax may change on a Prisma upgrade; the migration test catches that.
+- Keep `CHECK` constraints as raw SQL appended to the migration (Prisma does not model them).
+- Public ids: 12 lowercase base36 characters (instead of the earlier base62 proposal) so Postgres and JavaScript order ids identically for the `id ASC` tie-break, regardless of database collation.
+- Always pass `--config prisma/config.ts` to Prisma CLI commands. Without it, `prisma migrate diff` in 7.10 exits 0 with no output even when it could not run, which would make a drift check falsely pass. The migration test asserts the diff command ran (`--exit-code`, exit 0 means empty).

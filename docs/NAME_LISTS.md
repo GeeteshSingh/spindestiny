@@ -1,6 +1,7 @@
-# SpinDestiny — Character Name Lists (proposal)
+# SpinDestiny — Character Name Lists
 
-> **Status: proposed, awaiting owner review.** Not implemented.
+> **Status: approved by the owner on 2026-10-10 for Phase 2 implementation.** Not legally cleared:
+> a trademark/franchise-conflict search is a required launch checklist item.
 > Names never affect score, rarity or ranking, and are not part of the rules hash
 > (ADR-019). Lists can be extended without a new rules version or season.
 
@@ -65,7 +66,8 @@ Candidates were dropped for resembling existing characters (for example Eskel, G
 Merrin, Perrin, Oracle, Raven and Storm) or famous phrases (for example "Mostly
 Harmless"). **No trademark or database search has been run.** Before launch, each given
 name and title–epithet pairing that could read as a brand should get a quick search.
-This is tracked in `LEGAL_COMPLIANCE_CHECKLIST.md`.
+This is a required item in `LAUNCH_CHECKLIST.md` and `LEGAL_COMPLIANCE_CHECKLIST.md`.
+Passing the automated blocklist test does not mean a name is legally cleared.
 
 Some given names are real but uncommon personal names (Calder, Jessamy, Kestrel, Sorrel,
 Ulla, Wystan, Prewitt). They are generic words or names, not references to people.
@@ -73,8 +75,13 @@ Ulla, Wystan, Prewitt). They are generic words or names, not references to peopl
 ## Extending the lists
 
 1. Add entries to the name-list module (planned: `src/lib/generation/names.ts`).
-2. Run the tests. They check duplicates, allowed characters, the maximum combined
-   length, and a review blocklist of disallowed words.
+2. Run the tests. They check:
+   - duplicates within each list, and overlaps between titles/given names,
+     titles/epithets and given names/epithets (case-insensitive);
+   - permitted characters per entry (`^[A-Z][A-Za-z'-]*$`) and the generated name format;
+   - that the longest possible generated name is at most 42 characters;
+   - a review blocklist of disallowed words (franchise names and unsuitable terms),
+     matched against whole entries and hyphen-separated parts.
 3. Record the addition here.
 
 No rules version, season or migration is needed, and existing characters keep the names

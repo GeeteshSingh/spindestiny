@@ -45,6 +45,7 @@
 - [ ] Tax treatment of donations assessed
 - [ ] All policy pages reviewed by legal counsel
 - [ ] Asset licenses verified (see ASSET_LICENSES.md)
+- [ ] [BLOCKER] Trademark/franchise-conflict search completed for every character-name list entry and trait option name (`docs/NAME_LISTS.md`, `docs/GAME_RULES.md`). Names and options are original by intent but are **not legally cleared** until this is done.
 
 ## Infrastructure
 

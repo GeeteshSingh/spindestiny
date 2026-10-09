@@ -33,6 +33,8 @@ Evidence: `docs/TEST_REPORT.md`, Phase 1. Awaiting owner approval.
 - [ ] Exact tier probabilities computed from config match `GAME_RULES.md`
 - [ ] Rules config validated by schema; v1 rules hash locked by snapshot
 - [ ] Migration runs on fresh database; CHECK constraints verified
+- [ ] Partial leaderboard indexes verified in `pg_indexes`; `migrate diff --exit-code` (with `--config`) reports no drift; generated client works against the migrated DB
+- [ ] Name lists pass duplicate, cross-list, format and 42-character checks
 
 ## Phase 3 — Generation API and sessions
 

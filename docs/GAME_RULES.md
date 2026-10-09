@@ -71,7 +71,7 @@ Each trait wheel has 12 options in four tiers. Weights are per option.
 | Weapon    | Rusty dagger, Oak staff, Chipped axe, Slingshot, Iron mace, Frying pan           | Tide-iron glaive, Hunter's longbow, Twin sickles | Starforged blade, Thunder gauntlets | Crown of Nine Edges |
 | Companion | Grumpy cat, Lantern owl, Stray dog, Sewer rat, Pocket frog, Very judgmental moth | Fire salamander, Armoured tortoise, Shadow fox   | Storm griffin, Crystal stag         | Infant dragon       |
 
-Heroes and villains draw from the same lists. All names are original to this project.
+Heroes and villains draw from the same lists. Option names were written for this project; they are not legally cleared until the pre-launch trademark/franchise search in `LAUNCH_CHECKLIST.md` is complete.
 
 ## Score
 

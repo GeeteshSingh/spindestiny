@@ -12,6 +12,10 @@ audit events and the reel event log (`SpinEvent`) are added in their own phases.
 
 ## Phase 2 models
 
+Phase 2 creates these tables and constraints. Phase 3 adds the code that writes to
+them (sessions, reveals, completion, expiry, cleanup). Phase 2 code never touches the
+database at runtime.
+
 ```prisma
 enum Alignment     { HERO VILLAIN }
 enum Rarity        { COMMON UNCOMMON RARE EPIC LEGENDARY }
@@ -32,7 +36,7 @@ model GenerationSession {
 }
 
 model Character {
-  id           String    @id                      // public id: 12-char base62 from crypto
+  id           String    @id                      // public id: 12 lowercase base36 chars from crypto (Phase 3)
   sessionId    String    @unique @db.Uuid         // exactly one character per session
   session      GenerationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   name         String
@@ -60,7 +64,9 @@ model Character {
 }
 ```
 
-## Database-level guards (raw SQL in the migration)
+## Database-level guards (`CHECK` constraints, raw SQL appended to the migration)
+
+Prisma does not model `CHECK` constraints and does not try to drop them; the drift check below confirms this.
 
 Defence in depth behind the application checks:
 
@@ -69,9 +75,11 @@ Defence in depth behind the application checks:
 - `CHECK (traitBonus BETWEEN 0 AND 80)`, `CHECK (score = statTotal + traitBonus)`, `CHECK (score BETWEEN 6 AND 680)`
 - `CHECK` that `rarity` matches the version 1 thresholds for `score` when `rulesVersion = 1`
 
-## Leaderboard indexes (partial, raw SQL)
+## Leaderboard indexes (partial)
 
-Only completed, visible characters are indexed:
+Declared in `schema.prisma` with Prisma's `partialIndexes` preview feature
+(`@@index([...], where: raw("..."), map: "...")`), so Prisma knows about them and
+`migrate diff` reports no drift. Only completed, visible characters are indexed:
 
 ```sql
 CREATE INDEX character_board_all ON "Character" (season, score DESC, "createdAt" ASC, id ASC)
@@ -81,6 +89,20 @@ CREATE INDEX character_board_side ON "Character" (season, alignment, score DESC,
 ```
 
 `completedAt` only filters which rows are public; it never affects order.
+
+### Ids and ordering consistency
+
+Public ids are exactly 12 characters from `[0-9a-z]` (enforced by a `CHECK`). With a fixed
+length and only digits and lowercase letters, Postgres's collation and JavaScript string
+comparison put ids in the same order, so the `id ASC` tie-break is identical in SQL and in
+the TypeScript comparator. An integration test checks this on the real database.
+
+### Verification
+
+The migration test creates a throwaway database, runs `prisma migrate deploy`, checks the
+indexes and constraints, runs `prisma migrate diff --config prisma/config.ts
+--from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code`
+(must report no difference), and drops the database.
 
 Pagination is keyset on `(score, createdAt, id)`, never `OFFSET` over the whole table.
 

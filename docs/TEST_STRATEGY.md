@@ -157,12 +157,21 @@ configured weights at α = 0.001. Fixed seed makes it deterministic, so not flak
 - Rules hash: golden snapshot of the v1 hash; changing any scoring field changes it; changing a display label does not.
 - Leaderboard comparator: score desc, then `createdAt` asc, then id asc; shuffled inputs always sort identically. Includes a case where two equal scores have `completedAt` in the opposite order to `createdAt`, proving `completedAt` is ignored.
 - Name generator: output always matches `{Title} {Given} the {Epithet}` with each part from the approved lists; injected edge draws pick the first and last entry of each list.
-- Name lists: no duplicates; only letters, spaces, hyphens and apostrophes; every possible name ≤ 40 characters; no entry matches the review blocklist; lists are not part of the rules hash (adding a word leaves the v1 hash unchanged).
+- Name lists:
+  - no duplicates within titles, given names or epithets (case-insensitive);
+  - no overlap across each pair: titles vs given names, titles vs epithets, given names vs epithets;
+  - each entry matches `^[A-Z][A-Za-z'-]*$` (letters, hyphens, apostrophes; no spaces inside an entry);
+  - every possible generated name is ≤ 42 characters (the approved lists produce at most 41) and matches `^[A-Z][A-Za-z'-]* [A-Z][A-Za-z'-]* the [A-Z][A-Za-z'-]*$`;
+  - no entry, or hyphen-separated part of an entry, matches the review blocklist;
+  - lists are not part of the rules hash (adding a word leaves the v1 hash unchanged).
 
 ### Database (Phase 2 gate)
 
 - `prisma migrate deploy` succeeds on a fresh database (CI service container).
-- Raw-SQL `CHECK` constraints reject a stat of 0 or 101, a score that is not statTotal + traitBonus, and a v1 rarity that doesn't match its score.
+- `CHECK` constraints (raw SQL in the migration) reject a stat of 0 or 101, a score that is not statTotal + traitBonus, a v1 rarity that doesn't match its score, and an id that isn't 12 lowercase base36 characters.
+- Partial leaderboard indexes exist with the expected columns, sort order and `WHERE` predicate (checked in `pg_indexes`), and the planner can use them for the leaderboard query.
+- Consistency: `prisma migrate diff --config prisma/config.ts --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code` reports no difference (always run with `--config`; without it Prisma 7.10 exits 0 silently without diffing), and `prisma generate` succeeds and the generated client can write and read a character on the migrated database.
+- Ordering: `ORDER BY score DESC, "createdAt" ASC, id ASC` in Postgres returns the same order as the TypeScript comparator for the same rows.
 
 ## Phase 3 test plan: API and sessions (integration, Vitest + real Postgres)
 
