@@ -23,6 +23,20 @@ const eslintConfig = [
       "test-results/**",
     ],
   },
+  {
+    // Game outcomes must come from node:crypto (src/lib/generation/random.ts).
+    files: ["src/**/*.{ts,tsx}"],
+    rules: {
+      "no-restricted-properties": [
+        "error",
+        {
+          object: "Math",
+          property: "random",
+          message: "Use a RandomSource (cryptoRandom) instead of Math.random.",
+        },
+      ],
+    },
+  },
 ];
 
 export default eslintConfig;

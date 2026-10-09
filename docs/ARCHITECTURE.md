@@ -1,6 +1,21 @@
 # SpinDestiny — Architecture
 
-> Status: updated in Phase 1. Sections describing generation, sessions, admin, ads and donations are the **planned** design; they are not implemented yet.
+> Status: updated in Phase 2. The generation engine and database schema are implemented. Sections describing sessions, admin, ads and donations are the **planned** design; they are not implemented yet.
+
+## Generation engine (Phase 2)
+
+`src/lib/generation/` is pure, server-only TypeScript with no HTTP or database access:
+
+- `rules-schema.ts`: Zod schema and types for a rules config; validates every structural rule.
+- `rules-v1.ts`: approved rules version 1, validated and deep-frozen at import.
+- `random.ts`: `RandomSource` interface; `cryptoRandom` uses `crypto.randomInt`. ESLint bans `Math.random` in `src/`.
+- `select.ts`: weighted picks, two-stage stat rolls, trait picks.
+- `scoring.ts`: `scoreCharacter`, `rarityForScore` (rarity derived from score).
+- `rules-hash.ts`: SHA-256 of scoring-relevant fields only.
+- `names.ts`: approved name lists, validation, `generateName`.
+- `generate.ts`: `generateCharacter(rules, rng)`.
+
+`src/lib/leaderboard/order.ts` holds the approved comparator (score DESC, createdAt ASC, id ASC).
 
 ## Frontend structure (Phase 1)
 

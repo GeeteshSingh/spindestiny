@@ -50,3 +50,34 @@ Results were reported in the Phase 0 commit message (typecheck, lint, vitest, bu
 ### Final re-verification before the Phase 1 commit (2026-10-10)
 
 Run from a fresh `.next`: `npm run lint` exit 0, `npm run typecheck` exit 0, `npm run format:check` exit 0, `npm run test:run` 19/19 pass, `npm run build` exit 0 (20 static pages), `npx playwright test` 67/67 pass. Lighthouse was not re-run; the scores above are from the earlier run on the same code.
+
+## Phase 2 — Generation engine, schema and migration
+
+**Date:** 2026-10-10
+**Environment:** Linux, Node 22.23, Prisma 7.10.0, PostgreSQL 16 (project container `spindestiny-db`, throwaway `sd_test_*` databases), Chromium headless shell 156
+
+| Check                              | Command                                        | Result                                                                                               |
+| ---------------------------------- | ---------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Formatting                         | `npm run format:check`                         | PASS                                                                                                 |
+| Lint (incl. new `Math.random` ban) | `npm run lint`                                 | PASS, 0 warnings. Rule verified to reject a probe file using `Math.random`                           |
+| Type check (app **and tests**)     | `npm run typecheck`                            | PASS. Now also type-checks `tests/` via `tsconfig.test.json` (previously excluded)                   |
+| Unit tests                         | `npm run test:run`                             | PASS, 182/182 in 11 files (19 Phase 1 + 163 Phase 2); stable over 4 consecutive runs                 |
+| Database tests                     | `TEST_DATABASE_URL=… npm run test:integration` | PASS, 26/26                                                                                          |
+| Production build                   | `npm run build` (fresh `.next`)                | PASS, 20 static pages                                                                                |
+| E2E (Phase 1 suite, unchanged)     | `npx playwright test`                          | 7 full runs: 5 × 67/67; 2 runs had 1 intermittent failure each in different tests (see known issues) |
+
+Phase 2 unit coverage (from `TEST_STRATEGY.md`): 32 invalid-config cases rejected; every stat-band, trait-tier and alignment draw boundary; both ends of every band; 12 score/rarity boundary cases plus the worked example (338, Uncommon); rarity checked for all 675 possible scores; all 256 trait-bonus combinations; exact tier probabilities recomputed from the config by BigInt convolution (59.5464 / 21.7952 / 14.3156 / 3.5024 / 0.8405%), boundary-score probabilities, mean 295.02; chi-square (α = 0.001, fixed seeds, 200,000 draws) for alignment, bands, all 100 stat values, all four trait wheels and the three name lists; 100,000 seeded characters checked against every rule; draw order; reproducibility; `crypto.randomInt` used (spy) and `Math.random` never called; v1 rules hash locked (`562b54ee…3206`), unchanged by labels, changed by any scoring field; name lists exhaustively checked (55,296 names, longest 41 ≤ 42), duplicates, cross-list overlaps, format, blocklist; leaderboard comparator including "completedAt is ignored".
+
+**Mutation check** (deliberately broken code, then restored and verified identical): moving one unit of band weight failed 8 tests; shifting the Rare threshold to 351 failed 6; an off-by-one in the band value range failed 9.
+
+Database tests: migration applies on a fresh database; `prisma migrate diff --exit-code` reports no difference from migrations to schema and from the live database to schema (and was shown to fail when a column is added to the schema only); both partial indexes present with `(season, [alignment,] score DESC, "createdAt", id)` and `WHERE (("completedAt" IS NOT NULL) AND ("hiddenAt" IS NULL))`, `pg_index.indpred` set, and chosen by the planner for the leaderboard queries; every CHECK constraint rejects its violation with SQLSTATE 23514; all 675 scores accepted with their v1 rarity; one character per session (23505); 1,000 engine-generated characters accepted; SQL `ORDER BY score DESC, "createdAt" ASC, id ASC` equals the TypeScript comparator on 200 tied rows; unfinished and hidden characters excluded; generated Prisma client writes and reads a character. Throwaway databases dropped afterwards (verified).
+
+### Not run in Phase 2
+
+- The new CI jobs (typecheck with Prisma generate, `integration` with a Postgres service) were not executed on GitHub Actions; only the same commands locally.
+- The migration was not applied to the local dev database `spindestiny` (left untouched; apply with `npx prisma migrate deploy --config prisma/config.ts`).
+- Lighthouse was not re-run (no UI changes in Phase 2).
+
+### Known issues
+
+- **Intermittent Phase 1 e2e failures under full-suite load** (pre-existing tests; Phase 2 changed no app, component or e2e files). Seen twice in 7 runs, each time a different test: `/leaderboards/villains` main text read as 12 characters (the `loading.tsx` "Loading page" fallback text), and axe on `/` at 1280px. Neither reproduced in isolation (10/10 and 15/15). Likely causes: the e2e test reading the page before the loading fallback is replaced, and axe measuring contrast while the landing hero's fade-in animation is still running. Proposed fix (needs approval, outside Phase 2 scope): wait for finite animations to finish and for the loading fallback to disappear before asserting.

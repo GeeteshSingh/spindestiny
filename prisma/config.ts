@@ -15,5 +15,7 @@ export default defineConfig({
   schema: "./schema.prisma",
   datasource: {
     url: process.env.DATABASE_URL ?? "",
+    // Only needed for `migrate diff --from-migrations` (drift check in the migration test).
+    shadowDatabaseUrl: process.env.SHADOW_DATABASE_URL,
   },
 });

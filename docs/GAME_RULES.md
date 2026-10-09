@@ -1,8 +1,9 @@
 # SpinDestiny — Game Rules, Version 1
 
-> **Status:** Approved by the project owner on 2026-10-10. **Not yet implemented.**
-> This document is the source of truth for rules version 1. The implementation in
-> `src/lib/generation/` (Phase 2) must match it exactly, and tests assert that it does.
+> **Status:** Approved by the project owner on 2026-10-10. Engine implemented in Phase 2
+> (`src/lib/generation/`); not yet reachable by players (API and UI come in Phases 3–4).
+> This document is the source of truth for rules version 1. The implementation must match
+> it exactly, and tests assert that it does (`tests/unit/generation/`).
 > Any change to a weight, range, bonus, threshold or formula requires a new rules
 > version (see "Changing the rules").
 

@@ -1,6 +1,6 @@
 # SpinDestiny — Test Strategy
 
-> Status: Phase 2 and 3 test plans added 2026-10-10 (planned, not yet written). Rules under test: `docs/GAME_RULES.md`.
+> Status: Phase 2 tests implemented (`tests/unit/generation/`, `tests/unit/leaderboard/`, `tests/integration/migration.test.ts`); results in `TEST_REPORT.md`. Phase 3 plan not yet written as tests. Rules under test: `docs/GAME_RULES.md`.
 
 ## Layers
 
@@ -34,7 +34,7 @@ Key areas:
 - Consent record persistence
 - Moderation actions
 
-Run: `npm run test:run` (requires `TEST_DATABASE_URL`)
+Run: `TEST_DATABASE_URL=postgresql://…/postgres npm run test:integration`. The URL's user must be able to `CREATE DATABASE`; tests create and drop their own `sd_test_*` databases and fail (rather than skip) if the variable is missing.
 
 ### End-to-end tests (Playwright)
 

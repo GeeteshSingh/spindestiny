@@ -157,7 +157,7 @@
 ## ADR-013: Game rules version 1
 
 **Date:** 2026-10-10
-**Status:** Approved by owner; not yet implemented
+**Status:** Approved by owner; engine implemented in Phase 2 (`src/lib/generation/rules-v1.ts`, v1 hash `562b54ee…3206` locked by test)
 
 **Decision:** Adopt the rules in `docs/GAME_RULES.md` as rules version 1: weighted stat bands, 12-option trait wheels in four tiers with bonuses 0/4/10/20, `score = statTotal + traitBonus` (6–680), and rarity derived from score with thresholds 310/350/400/440. Rarity is never rolled independently.
 

@@ -27,7 +27,7 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000). Health check: `GET /api/health`.
 
-There are no database models, migrations or seed script yet. `npm run db:migrate` and `npm run db:seed` become relevant once the generation engine lands.
+The schema and first migration exist (Phase 2). To create the tables in your local database: `npx prisma migrate deploy --config prisma/config.ts`. Nothing in the app reads or writes them until Phase 3. There is no seed script yet (`npm run db:seed` arrives with admin accounts in Phase 6).
 
 ### Database notes
 
@@ -40,6 +40,8 @@ There are no database models, migrations or seed script yet. `npm run db:migrate
 
 ```bash
 npm run test:run                   # Unit tests (Vitest)
+TEST_DATABASE_URL="postgresql://spindestiny:spindestiny_dev@localhost:5434/postgres" \
+  npm run test:integration         # Migration, constraints, indexes (creates/drops sd_test_* DBs)
 npx playwright install chromium    # once per machine
 npm run build && npm run test:e2e  # E2E, responsive and axe checks against the production build
 ```

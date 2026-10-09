@@ -74,7 +74,7 @@ Ulla, Wystan, Prewitt). They are generic words or names, not references to peopl
 
 ## Extending the lists
 
-1. Add entries to the name-list module (planned: `src/lib/generation/names.ts`).
+1. Add entries to `nameListsV1` in `src/lib/generation/names.ts`.
 2. Run the tests. They check:
    - duplicates within each list, and overlaps between titles/given names,
      titles/epithets and given names/epithets (case-insensitive);

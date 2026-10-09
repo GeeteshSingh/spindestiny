@@ -27,14 +27,16 @@ Evidence: `docs/TEST_REPORT.md`, Phase 1. Awaiting owner approval.
 
 ## Phase 2 — Generation engine
 
-- [ ] All unit tests pass, including every boundary case in `TEST_STRATEGY.md`
-- [ ] 100% of generated characters within attribute bounds
-- [ ] `generateCharacter()` is a pure function (no HTTP/DB)
-- [ ] Exact tier probabilities computed from config match `GAME_RULES.md`
-- [ ] Rules config validated by schema; v1 rules hash locked by snapshot
-- [ ] Migration runs on fresh database; CHECK constraints verified
-- [ ] Partial leaderboard indexes verified in `pg_indexes`; `migrate diff --exit-code` (with `--config`) reports no drift; generated client works against the migrated DB
-- [ ] Name lists pass duplicate, cross-list, format and 42-character checks
+- [x] All unit tests pass, including every boundary case in `TEST_STRATEGY.md`
+- [x] 100% of generated characters within attribute bounds
+- [x] `generateCharacter()` is a pure function (no HTTP/DB)
+- [x] Exact tier probabilities computed from config match `GAME_RULES.md`
+- [x] Rules config validated by schema; v1 rules hash locked by snapshot
+- [x] Migration runs on fresh database; CHECK constraints verified
+- [x] Partial leaderboard indexes verified in `pg_indexes`; `migrate diff --exit-code` (with `--config`) reports no drift; generated client works against the migrated DB
+- [x] Name lists pass duplicate, cross-list, format and 42-character checks
+
+Evidence: `docs/TEST_REPORT.md`, Phase 2. Awaiting owner approval.
 
 ## Phase 3 — Generation API and sessions
 

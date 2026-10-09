@@ -1,11 +1,12 @@
 # SpinDestiny — Data Model
 
-> Status: **planned** for Phase 2 (schema + first migration). Nothing below exists in
-> `prisma/schema.prisma` yet. Rules: `docs/GAME_RULES.md`.
+> Status: **implemented in Phase 2** (`prisma/schema.prisma`,
+> `prisma/migrations/20261010000000_init`). Tables exist; no application code writes to
+> them until Phase 3. Rules: `docs/GAME_RULES.md`.
 >
 > **Approved decisions** (owner, 2026-10-10): leaderboard order `score DESC, createdAt ASC, id ASC`;
 > only completed, non-hidden characters are public; 7-day resumption window; abandoned-session
-> data deleted 30 days after expiry. Everything else on this page is an implementation proposal.
+> data deleted 30 days after expiry. Schema details below are implementation choices within that scope (ADR-020).
 
 Only models with a current purpose are introduced. Admin, consent, moderation reports,
 audit events and the reel event log (`SpinEvent`) are added in their own phases.

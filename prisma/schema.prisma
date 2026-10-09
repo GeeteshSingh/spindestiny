@@ -1,11 +1,86 @@
 // SpinDestiny — Prisma Schema
-// Phase 0 baseline: datasource + generator only.
-// Models are added in Phase 2 (character generation engine).
+// Phase 2: tables for generation sessions and characters. Rules: docs/GAME_RULES.md.
+// Phase 3 adds the code that writes to these tables. CHECK constraints live in the
+// migration SQL (Prisma does not model them); see docs/DATA_MODEL.md.
 
 generator client {
-  provider = "prisma-client-js"
+  provider        = "prisma-client-js"
+  // Needed for the partial leaderboard indexes below (ADR-020).
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
   provider = "postgresql"
+}
+
+enum Alignment {
+  HERO
+  VILLAIN
+}
+
+enum Rarity {
+  COMMON
+  UNCOMMON
+  RARE
+  EPIC
+  LEGENDARY
+}
+
+enum SessionStatus {
+  OPEN
+  COMPLETED
+  EXPIRED
+}
+
+model GenerationSession {
+  id             String        @id @default(uuid()) @db.Uuid
+  /// SHA-256 of the session cookie token. The raw token is never stored.
+  tokenHash      String        @unique
+  idempotencyKey String?       @unique
+  status         SessionStatus @default(OPEN)
+  /// Wheel ids revealed so far.
+  revealed       String[]      @default([])
+  createdAt      DateTime      @default(now())
+  /// createdAt + 7 days (approved resumption window).
+  expiresAt      DateTime
+  completedAt    DateTime?
+  character      Character?
+
+  @@index([status, expiresAt])
+}
+
+model Character {
+  /// Public id: exactly 12 lowercase base36 characters (CHECK constraint).
+  id           String            @id
+  sessionId    String            @unique @db.Uuid
+  session      GenerationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  name         String
+  alignment    Alignment
+  strength     Int
+  speed        Int
+  intelligence Int
+  durability   Int
+  stamina      Int
+  luck         Int
+  /// Trait option ids from the rules config, never display labels.
+  powerId      String
+  abilityId    String
+  weaponId     String
+  companionId  String
+  statTotal    Int
+  traitBonus   Int
+  score        Int
+  rarity       Rarity
+  rulesVersion Int
+  rulesHash    String
+  season       Int               @default(1)
+  /// Generation time. Leaderboard tie-break: score DESC, createdAt ASC, id ASC.
+  createdAt    DateTime          @default(now())
+  /// Null until every wheel is revealed. Only decides public eligibility, never order.
+  completedAt  DateTime?
+  /// Set by moderation (Phase 6).
+  hiddenAt     DateTime?
+
+  @@index([season, score(sort: Desc), createdAt, id], map: "character_board_all", where: raw("\"completedAt\" IS NOT NULL AND \"hiddenAt\" IS NULL"))
+  @@index([season, alignment, score(sort: Desc), createdAt, id], map: "character_board_side", where: raw("\"completedAt\" IS NOT NULL AND \"hiddenAt\" IS NULL"))
 }
