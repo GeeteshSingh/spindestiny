@@ -1,45 +1,62 @@
 # SpinDestiny — Architecture
 
-> Status: Phase 0 stub. Updated per phase as implementation progresses.
+> Status: updated in Phase 1. Sections describing generation, sessions, admin, ads and donations are the **planned** design; they are not implemented yet.
+
+## Frontend structure (Phase 1)
+
+- `src/app/globals.css`: design tokens (`@theme`) and the `prose-destiny` utility for long-form pages.
+- `src/config/site.ts`: site name, primary and footer navigation. Unit tests check every link maps to a page file.
+- `src/config/wheels.ts`: presentation list of the attribute wheels. Not the generation config; ranges and odds belong to the versioned generation config in a later phase.
+- `src/components/ui/`: `Button`/`ButtonLink`, `Container`, `Notice` (info / unavailable / sample), `PageHeader`, badges, the decorative `DestinyWheel`.
+- `src/components/layout/`: `SiteHeader` (only client component; mobile menu disclosure), `SiteFooter`, `DocumentPage` for policy pages.
+- `src/components/character/`: `CharacterCard`, `StatBar`, placeholder `CharacterCrest` art.
+- Routes: see `docs/IMPLEMENTATION_PLAN.md`. Unbuilt features render explicit "not available yet" notices (ADR-010).
 
 ## Stack
 
-| Layer | Technology | Notes |
-|---|---|---|
-| Framework | Next.js 15 (App Router) | SSR + route handlers |
-| Language | TypeScript 5, strict mode | |
-| Styling | Tailwind CSS 4 | CSS-based config |
-| Database | PostgreSQL 16 | Managed in production |
-| ORM | Prisma 7 | Migrations + typed queries |
-| Auth | NextAuth v5 (Auth.js) | Admin only in MVP |
-| Validation | Zod 4 | Server + shared schemas |
-| Testing | Vitest + Playwright | Unit + E2E |
-| CI | GitHub Actions | lint → typecheck → test → build |
-| Hosting | Vercel | Default deployment target |
+| Layer      | Technology                | Notes                           |
+| ---------- | ------------------------- | ------------------------------- |
+| Framework  | Next.js 15 (App Router)   | SSR + route handlers            |
+| Language   | TypeScript 5, strict mode |                                 |
+| Styling    | Tailwind CSS 4            | CSS-based config                |
+| Database   | PostgreSQL 16             | Managed in production           |
+| ORM        | Prisma 7                  | Migrations + typed queries      |
+| Auth       | NextAuth v5 (Auth.js)     | Admin only in MVP               |
+| Validation | Zod 4                     | Server + shared schemas         |
+| Testing    | Vitest + Playwright + axe | Unit + E2E + accessibility      |
+| CI         | GitHub Actions            | lint → typecheck → test → build |
+| Hosting    | Vercel                    | Default deployment target       |
 
 ## Key Architectural Decisions
 
 See `docs/DECISIONS.md` for the full decision log.
 
 ### Server-authoritative generation
+
 All random outcomes use `crypto.getRandomValues()` server-side. Clients receive pre-computed results and animate them. Client-submitted stat values are rejected.
 
 ### Idempotent sessions
+
 Each spin flow uses a `sessionToken` (UUID) in a signed HttpOnly cookie. Duplicate generation requests for an already-committed session return the existing character.
 
 ### Domain layer separation
+
 Business logic in `src/lib/` is independent of Next.js HTTP handlers. Services are testable in isolation and consumable by future reel-rendering services.
 
 ### Generation event log
+
 Structured `SpinEvent` records are written for every generation. This is the documented interface for future video rendering (Phase 12+) — no reaction engine or video queue is built in the initial launch.
 
 ### Admin auth
+
 Admin routes under `/admin` require a server-side NextAuth session with `role: ADMIN`. No visitor accounts in MVP.
 
 ### Advertising adapter
+
 `AdsProvider` component renders nothing until `NEXT_PUBLIC_ADS_ENABLED=true`. Non-essential scripts never load before consent.
 
 ### UPI donations
+
 Server-read from `UPI_ID` / `UPI_RECIPIENT_NAME` env vars. Section hidden if either is absent.
 
 ## Directory Structure

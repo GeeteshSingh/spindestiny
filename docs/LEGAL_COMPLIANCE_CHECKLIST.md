@@ -5,51 +5,51 @@
 
 ## India — Digital Personal Data Protection Act 2023
 
-| Item | Status | Notes |
-|---|---|---|
-| Data fiduciary obligations assessed | PENDING | Operator must confirm applicability and obligations |
-| Consent mechanism for data processing | PENDING | Phase 7 implementation |
-| Data principal rights (access, correction, erasure) | PENDING | Contact form + account deletion in Phase 7 |
-| Grievance officer designation | PENDING | Operator to provide contact details |
-| Cross-border data transfer rules | PENDING | Relevant if using non-India hosting |
+| Item                                                | Status  | Notes                                               |
+| --------------------------------------------------- | ------- | --------------------------------------------------- |
+| Data fiduciary obligations assessed                 | PENDING | Operator must confirm applicability and obligations |
+| Consent mechanism for data processing               | PENDING | Phase 7 implementation                              |
+| Data principal rights (access, correction, erasure) | PENDING | Contact form + account deletion in Phase 7          |
+| Grievance officer designation                       | PENDING | Operator to provide contact details                 |
+| Cross-border data transfer rules                    | PENDING | Relevant if using non-India hosting                 |
 
 ## Consumer protection and e-commerce
 
-| Item | Status | Notes |
-|---|---|---|
+| Item                                            | Status                   | Notes                           |
+| ----------------------------------------------- | ------------------------ | ------------------------------- |
 | Information disclosure (operator name, address) | PENDING — LAUNCH BLOCKER | Required on About/Contact pages |
-| Terms of service covering game mechanics | PENDING | Phase 7 |
-| Refund/donation policy | PENDING | Phase 7 |
+| Terms of service covering game mechanics        | PENDING                  | Phase 7                         |
+| Refund/donation policy                          | PENDING                  | Phase 7                         |
 
 ## Advertising
 
-| Item | Status | Notes |
-|---|---|---|
-| Ad network publisher eligibility verified | NOT STARTED | Required before enabling ads |
+| Item                                       | Status      | Notes                        |
+| ------------------------------------------ | ----------- | ---------------------------- |
+| Ad network publisher eligibility verified  | NOT STARTED | Required before enabling ads |
 | Ad network consent requirements documented | NOT STARTED | Required before enabling ads |
-| No ads displayed before consent | IMPLEMENTED | Ads disabled by default |
+| No ads displayed before consent            | IMPLEMENTED | Ads disabled by default      |
 
 ## UPI / Payments
 
-| Item | Status | Notes |
-|---|---|---|
-| UPI ID verified and belongs to operator | NOT STARTED — LAUNCH BLOCKER | Operator must configure before enabling |
-| Tax treatment of voluntary donations documented | NEEDS REVIEW | Operator to obtain tax advice |
-| No misleading donation claims | IMPLEMENTED | Donation section hidden until configured |
+| Item                                            | Status                       | Notes                                    |
+| ----------------------------------------------- | ---------------------------- | ---------------------------------------- |
+| UPI ID verified and belongs to operator         | NOT STARTED — LAUNCH BLOCKER | Operator must configure before enabling  |
+| Tax treatment of voluntary donations documented | NEEDS REVIEW                 | Operator to obtain tax advice            |
+| No misleading donation claims                   | IMPLEMENTED                  | Donation section hidden until configured |
 
 ## Intellectual property
 
-| Item | Status | Notes |
-|---|---|---|
-| All artwork original or licensed | IN PROGRESS | Phase 1: original SVGs |
-| Fonts licensed for web use | IN PROGRESS | Phase 1: Google Fonts (OFL) or system fonts |
-| No copyrighted franchise characters | IMPLEMENTED | Original characters only |
-| Asset licenses documented | PENDING | `docs/ASSET_LICENSES.md` |
+| Item                                | Status      | Notes                                       |
+| ----------------------------------- | ----------- | ------------------------------------------- |
+| All artwork original or licensed    | IN PROGRESS | Phase 1: original SVGs                      |
+| Fonts licensed for web use          | IN PROGRESS | Phase 1: Google Fonts (OFL) or system fonts |
+| No copyrighted franchise characters | IMPLEMENTED | Original characters only                    |
+| Asset licenses documented           | PENDING     | `docs/ASSET_LICENSES.md`                    |
 
 ## Age restrictions
 
-| Item | Status | Notes |
-|---|---|---|
+| Item                       | Status       | Notes                                                  |
+| -------------------------- | ------------ | ------------------------------------------------------ |
 | Age restriction assessment | NEEDS REVIEW | Fantasy content; no gambling mechanics; no cash prizes |
 
 ## Open items requiring legal review before launch

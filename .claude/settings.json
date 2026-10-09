@@ -1,27 +1,40 @@
 {
   "permissions": {
     "allow": [
-      "Bash(npm:*)",
-      "Bash(npx:*)",
-      "Bash(node:*)",
-      "Bash(git:*)",
-      "Bash(docker:*)",
-      "Bash(docker-compose:*)",
-      "Bash(psql:*)",
+      "Bash(npm run:*)",
+      "Bash(npm ci)",
+      "Bash(npm ls:*)",
+      "Bash(npx prisma:*)",
+      "Bash(npx playwright test:*)",
+      "Bash(npx tsc:*)",
+      "Bash(npx eslint:*)",
+      "Bash(npx prettier:*)",
+      "Bash(npx next:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker logs spindestiny-db:*)",
+      "Bash(docker compose ps:*)",
+      "Bash(docker-compose ps:*)",
       "Bash(ls:*)",
-      "Bash(mkdir:*)",
-      "Bash(cp:*)",
-      "Bash(mv:*)",
-      "Bash(rsync:*)",
       "Bash(cat:*)",
-      "Bash(echo:*)",
-      "Bash(jq:*)",
-      "Bash(sed:*)",
       "Bash(grep:*)",
-      "Bash(curl:*)",
-      "Bash(chmod:*)",
-      "Bash(rm:*)"
+      "Bash(jq:*)"
     ],
-    "additionalDirectories": ["/home/geeteshsingh/Downloads/spinDestiny"]
+    "deny": [
+      "Bash(rm -rf:*)",
+      "Bash(git push --force:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(git clean:*)",
+      "Bash(docker volume rm:*)",
+      "Bash(docker compose down -v:*)",
+      "Bash(docker-compose down -v:*)",
+      "Bash(npm run db:reset:*)",
+      "Read(./.env.local)",
+      "Read(./.env)",
+      "Read(./.env.production)"
+    ]
   }
 }

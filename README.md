@@ -4,30 +4,45 @@ A free hero/villain character generator. Spin the wheels, discover your randomiz
 
 ## Quick start (local development)
 
-**Prerequisites:** Node.js 22+, Docker
+**Prerequisites:** Node.js 22+, Docker. Docker Compose (v2 `docker compose` or legacy v1.29 `docker-compose`) is optional.
 
 ```bash
-# Install dependencies
+# 1. Install dependencies
 npm install
 
-# Start local PostgreSQL
-docker compose up -d
-
-# Copy and fill in environment variables
+# 2. Environment: DATABASE_URL is pre-filled for the local Docker database
 cp .env.example .env.local
-# Edit .env.local — DATABASE_URL is pre-filled for the Docker default
 
-# Run database migrations
-npm run db:migrate
+# 3. Start the project's own Postgres container (spindestiny-db on 127.0.0.1:5434)
+docker compose up -d        # Compose v2
+# or: docker-compose up -d  # Compose v1.29
+# or: npm run db:up         # no Compose needed (plain docker run)
 
-# Seed the admin account (set ADMIN_EMAIL + ADMIN_PASSWORD in .env.local first)
-npm run db:seed
+# 4. Check Prisma can reach the database
+npx prisma migrate status --config prisma/config.ts
 
-# Start the development server
+# 5. Start the development server
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [http://localhost:3000](http://localhost:3000). Health check: `GET /api/health`.
+
+There are no database models, migrations or seed script yet. `npm run db:migrate` and `npm run db:seed` become relevant once the generation engine lands.
+
+### Database notes
+
+- The dev database uses throwaway credentials (`spindestiny` / `spindestiny_dev`) and listens on localhost only. Never reuse them anywhere else.
+- Port 5434 is the default so it doesn't clash with a native Postgres (5432) or other containers. To change it, set `SPINDESTINY_DB_PORT` when starting the container and update `DATABASE_URL` in `.env.local` to match.
+- Prisma CLI commands read `.env.local` and `.env` via `prisma/config.ts`. Variables already set in your shell or CI take precedence.
+- To wipe local data: `docker compose down -v` (deletes the `spindestiny_pgdata` volume).
+
+## Testing
+
+```bash
+npm run test:run                   # Unit tests (Vitest)
+npx playwright install chromium    # once per machine
+npm run build && npm run test:e2e  # E2E, responsive and axe checks against the production build
+```
 
 ## Common commands
 
@@ -42,7 +57,9 @@ npm run format       # Prettier (write)
 npm run format:check # Prettier (check)
 npm run test         # Vitest (watch)
 npm run test:run     # Vitest (single run)
+npm run test:e2e     # Playwright (run `npm run build` first)
 
+npm run db:up        # Start local Postgres without Compose
 npm run db:migrate   # Run pending migrations (dev)
 npm run db:generate  # Regenerate Prisma client
 npm run db:seed      # Seed admin account
@@ -60,20 +77,20 @@ See `docs/ARCHITECTURE.md`.
 
 ## Project documentation
 
-| Document | Contents |
-|---|---|
-| `docs/ARCHITECTURE.md` | Stack, key decisions, directory layout |
-| `docs/DECISIONS.md` | Architecture decision log |
-| `docs/PRODUCT_SPEC.md` | Product requirements and user journeys |
-| `docs/DATA_MODEL.md` | Database schema overview |
-| `docs/SECURITY_THREAT_MODEL.md` | Threats and mitigations |
-| `docs/PRIVACY_DATA_MAP.md` | Data inventory and processors |
-| `docs/LEGAL_COMPLIANCE_CHECKLIST.md` | Legal items requiring review |
-| `docs/TEST_STRATEGY.md` | Testing approach and coverage targets |
-| `docs/PHASE_GATES.md` | Per-phase acceptance criteria |
-| `docs/IMPLEMENTATION_PLAN.md` | Phase sequence and scope |
-| `docs/ASSET_LICENSES.md` | Asset and font licensing |
-| `docs/DEPLOYMENT.md` | Deployment instructions |
-| `docs/OPERATIONS_RUNBOOK.md` | Operational procedures |
-| `docs/LAUNCH_CHECKLIST.md` | Pre-launch verification checklist |
-| `docs/TEST_REPORT.md` | Actual test results per phase |
+| Document                             | Contents                               |
+| ------------------------------------ | -------------------------------------- |
+| `docs/ARCHITECTURE.md`               | Stack, key decisions, directory layout |
+| `docs/DECISIONS.md`                  | Architecture decision log              |
+| `docs/PRODUCT_SPEC.md`               | Product requirements and user journeys |
+| `docs/DATA_MODEL.md`                 | Database schema overview               |
+| `docs/SECURITY_THREAT_MODEL.md`      | Threats and mitigations                |
+| `docs/PRIVACY_DATA_MAP.md`           | Data inventory and processors          |
+| `docs/LEGAL_COMPLIANCE_CHECKLIST.md` | Legal items requiring review           |
+| `docs/TEST_STRATEGY.md`              | Testing approach and coverage targets  |
+| `docs/PHASE_GATES.md`                | Per-phase acceptance criteria          |
+| `docs/IMPLEMENTATION_PLAN.md`        | Phase sequence and scope               |
+| `docs/ASSET_LICENSES.md`             | Asset and font licensing               |
+| `docs/DEPLOYMENT.md`                 | Deployment instructions                |
+| `docs/OPERATIONS_RUNBOOK.md`         | Operational procedures                 |
+| `docs/LAUNCH_CHECKLIST.md`           | Pre-launch verification checklist      |
+| `docs/TEST_REPORT.md`                | Actual test results per phase          |

@@ -5,10 +5,12 @@
 ## Layers
 
 ### Unit tests (Vitest)
+
 Location: `tests/unit/`
 Scope: Pure domain logic with no I/O dependencies.
 
 Key areas:
+
 - Character generation engine (attribute ranges, scoring, rarity)
 - Configuration versioning
 - Session token generation and validation
@@ -19,10 +21,12 @@ Key areas:
 Run: `npm run test:run`
 
 ### Integration tests (Vitest + real DB)
+
 Location: `tests/integration/`
 Scope: Service layer against a test PostgreSQL instance.
 
 Key areas:
+
 - Character persistence
 - Session idempotency (concurrent duplicate requests → single character)
 - Leaderboard queries and pagination
@@ -33,10 +37,12 @@ Key areas:
 Run: `npm run test:run` (requires `TEST_DATABASE_URL`)
 
 ### End-to-end tests (Playwright)
+
 Location: `tests/e2e/`
 Scope: Full browser automation against a running dev server.
 
 Required scenarios:
+
 1. New visitor opens landing page
 2. User completes full character generation
 3. Character is revealed and shareable

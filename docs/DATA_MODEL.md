@@ -4,15 +4,15 @@
 
 ## Planned models
 
-| Model | Purpose |
-|---|---|
-| `Character` | Persisted character with all attributes, score, rarity, and config version |
-| `GenerationSession` | Tracks a spin session; enforces idempotency via unique token |
-| `SpinEvent` | Ordered event log per session (future reel rendering interface) |
-| `AdminUser` | Admin accounts with bcrypt-hashed passwords |
-| `ConsentRecord` | Tracks user cookie/privacy consent choices |
-| `ModerationReport` | User-submitted abuse reports on character names |
-| `AuditEvent` | Immutable log of admin actions |
+| Model               | Purpose                                                                    |
+| ------------------- | -------------------------------------------------------------------------- |
+| `Character`         | Persisted character with all attributes, score, rarity, and config version |
+| `GenerationSession` | Tracks a spin session; enforces idempotency via unique token               |
+| `SpinEvent`         | Ordered event log per session (future reel rendering interface)            |
+| `AdminUser`         | Admin accounts with bcrypt-hashed passwords                                |
+| `ConsentRecord`     | Tracks user cookie/privacy consent choices                                 |
+| `ModerationReport`  | User-submitted abuse reports on character names                            |
+| `AuditEvent`        | Immutable log of admin actions                                             |
 
 ## Key constraints
 

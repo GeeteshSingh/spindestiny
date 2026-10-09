@@ -1,19 +1,30 @@
+# Local development database only. Credentials below are throwaway dev values
+# and must never be used in any shared or production environment.
+#
+# Host port defaults to 5434 to avoid clashing with a native Postgres (5432) or
+# other local containers (5433). Override with SPINDESTINY_DB_PORT, and keep
+# DATABASE_URL in .env.local in sync.
+#
+# Works with Compose v2 (`docker compose up -d`) and legacy v1.29
+# (`docker-compose up -d`). If neither is available, use scripts/db-up.sh.
 services:
   db:
     image: postgres:16-alpine
+    container_name: spindestiny-db
     ports:
-      - "5433:5432"
+      - "127.0.0.1:${SPINDESTINY_DB_PORT:-5434}:5432"
     environment:
       POSTGRES_USER: spindestiny
       POSTGRES_PASSWORD: spindestiny_dev
       POSTGRES_DB: spindestiny
     volumes:
-      - pgdata:/var/lib/postgresql/data
+      - spindestiny_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U spindestiny"]
+      test: ["CMD-SHELL", "pg_isready -U spindestiny -d spindestiny"]
       interval: 5s
       timeout: 5s
-      retries: 5
+      retries: 10
 
 volumes:
-  pgdata:
+  spindestiny_pgdata:
+    name: spindestiny_pgdata

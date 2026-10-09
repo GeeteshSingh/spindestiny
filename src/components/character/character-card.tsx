@@ -1,0 +1,81 @@
+import { cn } from "@/lib/cn";
+import { AlignmentBadge, RarityBadge, type Alignment } from "../ui/badge";
+import { CharacterCrest } from "./character-crest";
+import { StatBar } from "./stat-bar";
+
+export type CharacterCardData = {
+  name: string;
+  alignment: Alignment;
+  rarity: string;
+  /** null when the card isn't a scored, generated character (e.g. the sample). */
+  score: number | null;
+  stats: { label: string; value: number }[];
+  traits: { label: string; value: string }[];
+};
+
+export function CharacterCard({
+  character,
+  className,
+}: {
+  character: CharacterCardData;
+  className?: string;
+}) {
+  const hero = character.alignment === "hero";
+  return (
+    <article
+      aria-labelledby="character-name"
+      className={cn(
+        "overflow-hidden rounded-card border bg-surface shadow-[0_30px_80px_-30px_rgb(0_0_0/0.8)]",
+        hero ? "border-hero/40" : "border-villain/40",
+        className
+      )}
+    >
+      <div className="grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <div className="relative">
+          <CharacterCrest
+            alignment={character.alignment}
+            className="aspect-square size-full md:h-full"
+          />
+        </div>
+        <div className="p-6 sm:p-8">
+          <div className="flex flex-wrap gap-2">
+            <AlignmentBadge alignment={character.alignment} />
+            <RarityBadge>{character.rarity}</RarityBadge>
+          </div>
+          <h2
+            id="character-name"
+            className="mt-4 font-display text-4xl leading-tight font-bold text-ink sm:text-5xl"
+          >
+            {character.name}
+          </h2>
+          <p className="mt-1 text-ink-muted">
+            {character.score === null ? (
+              "Not scored"
+            ) : (
+              <>
+                Score <span className="font-bold text-ink tabular-nums">{character.score}</span>
+              </>
+            )}
+          </p>
+
+          <h3 className="sr-only">Stats</h3>
+          <dl className="mt-6 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+            {character.stats.map((stat) => (
+              <StatBar key={stat.label} label={stat.label} value={stat.value} />
+            ))}
+          </dl>
+
+          <h3 className="sr-only">Traits</h3>
+          <dl className="mt-6 grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
+            {character.traits.map((trait) => (
+              <div key={trait.label}>
+                <dt className="text-sm text-ink-faint">{trait.label}</dt>
+                <dd className="font-bold text-ink">{trait.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </div>
+    </article>
+  );
+}

@@ -28,23 +28,23 @@ SpinDestiny is a free hero/villain character generator. Users spin multiple whee
 
 ## Routes
 
-| Route | Description |
-|---|---|
-| `/` | Landing page |
-| `/spin` | Character generation experience |
-| `/characters/[id]` | Public character detail and share page |
-| `/leaderboards` | All-character leaderboard |
-| `/leaderboards/heroes` | Hero leaderboard |
-| `/leaderboards/villains` | Villain leaderboard |
-| `/how-it-works` | Transparent explanation of the game |
-| `/about` | Business and product information |
-| `/contact` | Support contact |
-| `/privacy-policy` | Privacy policy |
-| `/terms` | Terms and conditions |
-| `/cookie-policy` | Cookie policy |
-| `/refund-policy` | Donation/refund policy |
-| `/accessibility` | Accessibility statement |
-| `/admin` | Admin dashboard (auth required) |
+| Route                    | Description                            |
+| ------------------------ | -------------------------------------- |
+| `/`                      | Landing page                           |
+| `/spin`                  | Character generation experience        |
+| `/characters/[id]`       | Public character detail and share page |
+| `/leaderboards`          | All-character leaderboard              |
+| `/leaderboards/heroes`   | Hero leaderboard                       |
+| `/leaderboards/villains` | Villain leaderboard                    |
+| `/how-it-works`          | Transparent explanation of the game    |
+| `/about`                 | Business and product information       |
+| `/contact`               | Support contact                        |
+| `/privacy-policy`        | Privacy policy                         |
+| `/terms`                 | Terms and conditions                   |
+| `/cookie-policy`         | Cookie policy                          |
+| `/refund-policy`         | Donation/refund policy                 |
+| `/accessibility`         | Accessibility statement                |
+| `/admin`                 | Admin dashboard (auth required)        |
 
 ## Deferred features
 
