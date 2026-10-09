@@ -33,11 +33,11 @@ See `docs/DECISIONS.md` for the full decision log.
 
 ### Server-authoritative generation
 
-All random outcomes use `crypto.getRandomValues()` server-side. Clients receive pre-computed results and animate them. Client-submitted stat values are rejected.
+All random outcomes use `crypto.randomInt` (`node:crypto`) server-side. The whole character is generated when a session starts; clients receive only revealed results and animate them. Client-submitted scores, attributes and rarity are rejected. Rules: `docs/GAME_RULES.md`.
 
 ### Idempotent sessions
 
-Each spin flow uses a `sessionToken` (UUID) in a signed HttpOnly cookie. Duplicate generation requests for an already-committed session return the existing character.
+(Planned, Phase 3.) Each session has a 256-bit random token in an HttpOnly cookie; the database stores only its SHA-256 hash. One session produces at most one character (unique constraint); duplicate requests return the existing one. Unfinished sessions are resumable for 7 days.
 
 ### Domain layer separation
 
@@ -45,7 +45,7 @@ Business logic in `src/lib/` is independent of Next.js HTTP handlers. Services a
 
 ### Generation event log
 
-Structured `SpinEvent` records are written for every generation. This is the documented interface for future video rendering (Phase 12+) — no reaction engine or video queue is built in the initial launch.
+(Deferred to Phase 12.) A `SpinEvent` log for reel reconstruction is not part of the MVP schema. The stored character plus its rules version is enough to reproduce every result shown on the site.
 
 ### Admin auth
 

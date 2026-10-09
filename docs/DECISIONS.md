@@ -151,3 +151,93 @@
 **Context:** Phase 0 committed `.claude/settings.json` with blanket allows (`rm:*`, `curl:*`, `chmod:*`, `git:*`, `docker:*`, `npm:*`, `npx:*`, …). These apply to every developer who clones the repo and would let an agent delete files, push, fetch arbitrary URLs or run arbitrary packages without a prompt.
 
 **Decision:** Allow only the read-only or project-scoped commands the workflow uses (`npm run`, `npm ci`, named `npx` tools, read-only `git` and `docker` inspection). Explicitly deny destructive operations (`rm -rf`, force push, hard reset, `git clean`, volume removal, `db:reset`) and reading real env files. Anything else still works but asks for confirmation. Personal overrides belong in the gitignored `.claude/settings.local.json`.
+
+---
+
+## ADR-013: Game rules version 1
+
+**Date:** 2026-10-10
+**Status:** Approved by owner; not yet implemented
+
+**Decision:** Adopt the rules in `docs/GAME_RULES.md` as rules version 1: weighted stat bands, 12-option trait wheels in four tiers with bonuses 0/4/10/20, `score = statTotal + traitBonus` (6–680), and rarity derived from score with thresholds 310/350/400/440. Rarity is never rolled independently.
+
+**Verification:** Tier probabilities were computed exactly by integer convolution (Common 59.5464%, Uncommon 21.7952%, Rare 14.3156%, Epic 3.5024%, Legendary 0.8405%), independently re-derived, and confirmed by a 400,000-sample simulation. Phase 2 tests recompute them from the config.
+
+---
+
+## ADR-014: Session lifecycle and publication
+
+**Date:** 2026-10-10
+**Status:** Approved by owner, including the details below (confirmed 2026-10-10)
+
+**Decision:**
+
+- The full character is generated and persisted when a session starts. Reveals only expose stored values.
+- Unfinished sessions are resumable by the same visitor and keep their predetermined results.
+- Only completed characters (all 11 wheels revealed) are public or leaderboard-eligible. Abandoned and expired sessions are never auto-published.
+- Retries and double clicks are idempotent; one session can never produce a second character (DB unique constraint).
+- Unfinished sessions can be resumed for 7 days after start; then they expire. Data from expired, unfinished sessions is deleted 30 days after expiry, subject to the final privacy implementation and applicable retention requirements.
+- One open session per visitor: starting again resumes the open session.
+- Session starts and reveals are rate limited with configurable values (initially 10 new sessions per hour per IP, at most 3 per minute; 60 reveal requests per minute per session). See ADR-018.
+
+**Consequence (accepted by owner for the free MVP):** Because unfinished characters are never published, a visitor can abandon a session after a poor reveal and start another. One open session per visitor and per-IP limits reduce this but cannot eliminate it: clearing cookies, private browsing or switching networks bypasses them. Recorded in `SECURITY_THREAT_MODEL.md`.
+
+---
+
+## ADR-015: Leaderboard compatibility and seasons
+
+**Date:** 2026-10-10
+**Status:** Approved by owner
+
+**Decision:** Characters store `rulesVersion`, `rulesHash` and `season` (starting at 1). Cosmetic changes keep the same season. A change that materially affects scoring, odds or ranking fairness must be proposed with a new season or separate leaderboard and approved before implementation. Existing characters are never rescored.
+
+---
+
+## ADR-016: Deterministic leaderboard order
+
+**Date:** 2026-10-10
+**Status:** Approved by owner
+
+**Decision:** All boards order by `score DESC`, then `createdAt ASC` (generation time, at session start), then `id ASC`, backed by matching partial composite indexes and keyset pagination on `(score, createdAt, id)`.
+
+**Considered and rejected:** tie-breaking by `completedAt`. The owner kept the previously approved `createdAt` order. Accepted consequence: a character completed later can rank above an already-listed character with the same score if it was generated earlier.
+
+---
+
+## ADR-017: Visual redesign deferred
+
+**Date:** 2026-10-10
+**Status:** Owner decision
+
+**Decision:** No visual redesign until all planned product functionality is complete. New UI in later phases reuses the Phase 1 design system.
+
+---
+
+## ADR-018: Configurable rate limits
+
+**Date:** 2026-10-10
+**Status:** Approved by owner (initial values); implementation in Phase 3
+
+**Decision:** Rate limits are configuration, not constants. Initial values:
+
+| Limit               | Key               | Initial value                     |
+| ------------------- | ----------------- | --------------------------------- |
+| Start a new session | HMAC of client IP | 10 per hour, at most 3 per minute |
+| Reveal / complete   | Session id        | 60 per minute                     |
+
+Values are read from server configuration with these defaults, validated at startup, and can be changed without a code change. Resuming an existing open session does not count against the "new session" limit.
+
+**Limitations of IP-based controls (documented, accepted):** many mobile users in India share carrier NAT addresses, so one IP can represent many people; conversely one person can use several IPs. IP limits are therefore a coarse abuse brake, not identity. To avoid blocking legitimate users: the per-IP limit applies only to _creating_ sessions (not to playing one), limits are generous, a blocked request returns 429 with `Retry-After` and a plain-language message, and the per-session limit protects reveals independently of IP.
+
+**Tuning:** monitor 429 counts per limit and the session-to-completion ratio (aggregate counts only, no per-user tracking). Raise limits if legitimate users hit them; lower them only with evidence of abuse. Every change is recorded here with its date and reason.
+
+**Testing:** integration tests inject small limits (e.g. 2 per minute) to verify 429 + `Retry-After`, window reset, that resuming does not consume the new-session budget, and that one session's reveals don't affect another's. Raw IPs are never stored; the HMAC key comes from a server secret (new env var in Phase 3).
+
+---
+
+## ADR-019: Name generation is outside the scoring rules
+
+**Date:** 2026-10-10
+**Status:** Proposed (word lists in `docs/NAME_LISTS.md` awaiting owner review)
+
+**Decision:** Character names are `{Title} {Given name} the {Epithet}`, each part picked uniformly with the same secure random source. Word lists live in their own module, separate from the rules config, and are **not** part of the rules hash. The generated name is stored as text on the character, so adding, removing or editing list entries never changes existing characters, scores, rarity or leaderboards and does not require a new season.

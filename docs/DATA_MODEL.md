@@ -1,29 +1,106 @@
 # SpinDestiny — Data Model
 
-> Status: Phase 0 stub. Full schema defined in Phase 2 (`prisma/schema.prisma`).
+> Status: **planned** for Phase 2 (schema + first migration). Nothing below exists in
+> `prisma/schema.prisma` yet. Rules: `docs/GAME_RULES.md`.
+>
+> **Approved decisions** (owner, 2026-10-10): leaderboard order `score DESC, createdAt ASC, id ASC`;
+> only completed, non-hidden characters are public; 7-day resumption window; abandoned-session
+> data deleted 30 days after expiry. Everything else on this page is an implementation proposal.
 
-## Planned models
+Only models with a current purpose are introduced. Admin, consent, moderation reports,
+audit events and the reel event log (`SpinEvent`) are added in their own phases.
 
-| Model               | Purpose                                                                    |
-| ------------------- | -------------------------------------------------------------------------- |
-| `Character`         | Persisted character with all attributes, score, rarity, and config version |
-| `GenerationSession` | Tracks a spin session; enforces idempotency via unique token               |
-| `SpinEvent`         | Ordered event log per session (future reel rendering interface)            |
-| `AdminUser`         | Admin accounts with bcrypt-hashed passwords                                |
-| `ConsentRecord`     | Tracks user cookie/privacy consent choices                                 |
-| `ModerationReport`  | User-submitted abuse reports on character names                            |
-| `AuditEvent`        | Immutable log of admin actions                                             |
+## Phase 2 models
 
-## Key constraints
+```prisma
+enum Alignment     { HERO VILLAIN }
+enum Rarity        { COMMON UNCOMMON RARE EPIC LEGENDARY }
+enum SessionStatus { OPEN COMPLETED EXPIRED }
 
-- `GenerationSession.token` — unique, prevents duplicate character creation
-- `Character.sessionId` — one character per session
-- `SpinEvent.(sessionId, sequence)` — unique composite, enforces ordering
-- `AuditEvent` — insert-only, no deletes
+model GenerationSession {
+  id             String        @id @default(uuid()) @db.Uuid
+  tokenHash      String        @unique            // SHA-256 of the cookie token; raw token never stored
+  idempotencyKey String?       @unique            // client-supplied key for "start session"
+  status         SessionStatus @default(OPEN)
+  revealed       String[]                         // wheel ids revealed so far
+  createdAt      DateTime      @default(now())
+  expiresAt      DateTime                         // createdAt + 7 days (approved)
+  completedAt    DateTime?
+  character      Character?
 
-## Indexes (planned)
+  @@index([status, expiresAt])                    // expiry sweep
+}
 
-- `Character.(score DESC, createdAt ASC)` — leaderboard queries
-- `Character.alignment` — hero/villain leaderboard filter
-- `Character.isPublished` — exclude moderated content
-- `GenerationSession.token` — idempotency lookups
+model Character {
+  id           String    @id                      // public id: 12-char base62 from crypto
+  sessionId    String    @unique @db.Uuid         // exactly one character per session
+  session      GenerationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  name         String
+  alignment    Alignment
+  strength     Int
+  speed        Int
+  intelligence Int
+  durability   Int
+  stamina      Int
+  luck         Int
+  powerId      String                             // option ids, not display labels
+  abilityId    String
+  weaponId     String
+  companionId  String
+  statTotal    Int
+  traitBonus   Int
+  score        Int
+  rarity       Rarity
+  rulesVersion Int
+  rulesHash    String
+  season       Int       @default(1)
+  createdAt    DateTime  @default(now())          // when results were generated; leaderboard tie-break
+  completedAt  DateTime?                          // null until all wheels revealed; null = never public
+  hiddenAt     DateTime?                          // moderation (Phase 6)
+}
+```
+
+## Database-level guards (raw SQL in the migration)
+
+Defence in depth behind the application checks:
+
+- `CHECK` each stat `BETWEEN 1 AND 100`
+- `CHECK (statTotal = strength + speed + intelligence + durability + stamina + luck)`
+- `CHECK (traitBonus BETWEEN 0 AND 80)`, `CHECK (score = statTotal + traitBonus)`, `CHECK (score BETWEEN 6 AND 680)`
+- `CHECK` that `rarity` matches the version 1 thresholds for `score` when `rulesVersion = 1`
+
+## Leaderboard indexes (partial, raw SQL)
+
+Only completed, visible characters are indexed:
+
+```sql
+CREATE INDEX character_board_all ON "Character" (season, score DESC, "createdAt" ASC, id ASC)
+  WHERE "completedAt" IS NOT NULL AND "hiddenAt" IS NULL;
+CREATE INDEX character_board_side ON "Character" (season, alignment, score DESC, "createdAt" ASC, id ASC)
+  WHERE "completedAt" IS NOT NULL AND "hiddenAt" IS NULL;
+```
+
+`completedAt` only filters which rows are public; it never affects order.
+
+Pagination is keyset on `(score, createdAt, id)`, never `OFFSET` over the whole table.
+
+## Retention (approved policy, implementation in Phase 3)
+
+| Data                                   | Kept until                                         |
+| -------------------------------------- | -------------------------------------------------- |
+| Open session + unfinished character    | 7 days after start (`expiresAt`), then EXPIRED     |
+| Expired session + unfinished character | Deleted 30 days after `expiresAt`                  |
+| Completed character                    | Indefinitely while published (moderation can hide) |
+
+A scheduled cleanup job deletes expired sessions past the 30-day window; the `Character`
+row is removed by `onDelete: Cascade`. The exact job mechanism is a Phase 3 proposal.
+
+## Later phases
+
+| Model              | Phase | Purpose                                   |
+| ------------------ | ----- | ----------------------------------------- |
+| `AdminUser`        | 6     | Admin authentication                      |
+| `AuditEvent`       | 6     | Insert-only log of admin actions          |
+| `ModerationReport` | 6     | Reports on characters                     |
+| `ConsentRecord`    | 7     | Consent choices with policy version       |
+| `SpinEvent`        | 12    | Ordered event log for reel reconstruction |

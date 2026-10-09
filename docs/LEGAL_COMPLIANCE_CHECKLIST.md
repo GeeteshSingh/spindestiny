@@ -39,12 +39,13 @@
 
 ## Intellectual property
 
-| Item                                | Status      | Notes                                       |
-| ----------------------------------- | ----------- | ------------------------------------------- |
-| All artwork original or licensed    | IN PROGRESS | Phase 1: original SVGs                      |
-| Fonts licensed for web use          | IN PROGRESS | Phase 1: Google Fonts (OFL) or system fonts |
-| No copyrighted franchise characters | IMPLEMENTED | Original characters only                    |
-| Asset licenses documented           | PENDING     | `docs/ASSET_LICENSES.md`                    |
+| Item                                 | Status      | Notes                                                                                                                        |
+| ------------------------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| All artwork original or licensed     | IN PROGRESS | Phase 1: original SVGs                                                                                                       |
+| Fonts licensed for web use           | IN PROGRESS | Grenze and Atkinson Hyperlegible, SIL OFL 1.1 (`ASSET_LICENSES.md`); licence text to be bundled before launch                |
+| No copyrighted franchise characters  | IN PROGRESS | Rules v1 option names and proposed name lists are original by design; generator not yet implemented                          |
+| Name and option search before launch | PENDING     | Search each given name, title–epithet pairing and trait option name for trademark/franchise conflicts (`docs/NAME_LISTS.md`) |
+| Asset licenses documented            | PENDING     | `docs/ASSET_LICENSES.md`                                                                                                     |
 
 ## Age restrictions
 

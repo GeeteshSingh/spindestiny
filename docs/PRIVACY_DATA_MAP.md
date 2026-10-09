@@ -4,15 +4,16 @@
 
 ## Data collected
 
-| Data                       | Source                  | Purpose                       | Stored                               | Retention                  |
-| -------------------------- | ----------------------- | ----------------------------- | ------------------------------------ | -------------------------- |
-| Anonymous session token    | Server-generated UUID   | Idempotency; session tracking | Signed HttpOnly cookie + DB          | Session duration + 30 days |
-| Character attributes       | Server-generated        | Game outcome                  | DB (`Character`)                     | Indefinite while published |
-| Character display name     | User-entered (optional) | Leaderboard identity          | DB (`Character`)                     | Indefinite while published |
-| IP address                 | HTTP request            | Rate limiting                 | Logs only (not persisted to DB)      | Log retention policy TBD   |
-| Cookie/consent preferences | User choice             | Compliance                    | Signed cookie + DB (`ConsentRecord`) | Until changed or 1 year    |
-| Contact form content       | User-submitted          | Support                       | Email relay; not persisted to DB     | Operator email retention   |
-| Admin email                | Env var / seed          | Authentication                | DB (`AdminUser`, bcrypt hash)        | Until account deleted      |
+| Data                         | Source                                                            | Purpose                                   | Stored                                                                                   | Retention                                                                        |
+| ---------------------------- | ----------------------------------------------------------------- | ----------------------------------------- | ---------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Anonymous session token      | Server-generated, 256-bit random                                  | Resume an unfinished session; idempotency | HttpOnly cookie; DB stores only a SHA-256 hash                                           | 7 days (approved); cookie expires with the session                               |
+| Character attributes         | Server-generated                                                  | Game outcome                              | DB (`Character`)                                                                         | Indefinite while published                                                       |
+| Character name               | Server-generated from word lists (rules v1: no user-entered text) | Character identity                        | DB (`Character`)                                                                         | Indefinite while published                                                       |
+| IP address                   | HTTP request                                                      | Rate limiting                             | Not stored in DB. Rate-limit store keeps a keyed hash (HMAC) of the IP, never the raw IP | Rate-limit window only (≤ 1 hour); HMAC key is a server secret                   |
+| Unfinished character results | Server-generated                                                  | Resume an unfinished session              | DB (`Character` with `completedAt` null), never public                                   | Deleted 30 days after expiry (approved, subject to final privacy implementation) |
+| Cookie/consent preferences   | User choice                                                       | Compliance                                | Signed cookie + DB (`ConsentRecord`)                                                     | Until changed or 1 year                                                          |
+| Contact form content         | User-submitted                                                    | Support                                   | Email relay; not persisted to DB                                                         | Operator email retention                                                         |
+| Admin email                  | Env var / seed                                                    | Authentication                            | DB (`AdminUser`, bcrypt hash)                                                            | Until account deleted                                                            |
 
 ## Data NOT collected in MVP
 

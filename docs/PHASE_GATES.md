@@ -27,16 +27,21 @@ Evidence: `docs/TEST_REPORT.md`, Phase 1. Awaiting owner approval.
 
 ## Phase 2 — Generation engine
 
-- [ ] All unit tests pass
+- [ ] All unit tests pass, including every boundary case in `TEST_STRATEGY.md`
 - [ ] 100% of generated characters within attribute bounds
 - [ ] `generateCharacter()` is a pure function (no HTTP/DB)
-- [ ] Migration runs on fresh database
+- [ ] Exact tier probabilities computed from config match `GAME_RULES.md`
+- [ ] Rules config validated by schema; v1 rules hash locked by snapshot
+- [ ] Migration runs on fresh database; CHECK constraints verified
 
 ## Phase 3 — Generation API and sessions
 
 - [ ] Integration tests pass (idempotency, duplicate requests)
 - [ ] Concurrent duplicate requests → exactly one character in DB
-- [ ] Browser refresh mid-spin returns same character
+- [ ] Browser refresh mid-spin returns same character (resume)
+- [ ] Unfinished, abandoned and expired characters never public
+- [ ] Client-supplied score/attributes/rarity rejected
+- [ ] Rate limits enforced with 429 + Retry-After
 
 ## Phase 4 — Wheel UI and animations
 
