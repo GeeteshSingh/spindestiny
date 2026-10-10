@@ -128,6 +128,8 @@
 
 **Rationale:** The spec forbids fabricated results, rankings, testimonials or counts.
 
+**Update (Phase 5, owner decision 2026-10-10):** as this ADR anticipated, the sample is replaced by database lookups. `/characters/demo` was removed (it is now a 404 like any non-public id) and the leaderboards and home "Featured characters" show real completed characters. See ADR-025.
+
 ---
 
 ## ADR-011: Local database port and Compose compatibility
@@ -339,3 +341,24 @@ Values are read from server configuration with these defaults, validated at star
 - **Sharing:** canonical URL `/characters/{id}` on `NEXT_PUBLIC_SITE_URL` (falling back to the page origin); native share, then clipboard, then a manual-copy field; a dismissed share sheet is not reported as an error. **Dependency:** the public character page that renders these links is Phase 5 scope; until it ships, shared links return 404.
 - **Accessibility:** wheel buttons stay in the tab order (`aria-disabled` rather than `disabled` once a session exists) so focus is never lost; `aria-busy` while spinning; a polite live region announces spins, results and completion; focus moves to the first wheel after starting and to the character name on completion.
 - **Test-only dependencies:** `@testing-library/react`, `@testing-library/dom`, `@testing-library/jest-dom` (dev only; not in the production bundle).
+
+---
+
+## ADR-025: Public character pages and leaderboards (Phase 5)
+
+**Date:** 2026-10-10
+**Status:** Accepted. Product choices approved by the owner on 2026-10-10 (sample page removed, home features the top 3, generated OG image, creation date and ranks shown); the rest are implementation choices within the Phase 5 scope.
+
+**Decisions:**
+
+- **Same data access as the API, no HTTP round trip.** Server components call `src/lib/server/public-data.ts`, which wraps the functions behind the API: `findPublicCharacter` (`src/lib/characters/public-query.ts`, now also used by `GET /api/characters/{id}`), `listLeaderboard` and the new `leaderboardRank` (`src/lib/leaderboard/query.ts`). React `cache` deduplicates lookups within a request (layout, metadata, page). No API contract, schema, ordering, season or scoring change.
+- **Real HTTP 404 with a loading state.** Visibility is decided in `src/app/characters/[id]/layout.tsx` before anything streams. Verified on a production build: `notFound()` in a page under `loading.tsx` is sent with status 200 (a soft 404), while the same check in the segment layout returns 404. Unknown, malformed, unfinished and hidden ids are indistinguishable (same 404 page, same API 404, same OG-image 404).
+- **Ranks** are computed with `count(*)` over the same eligibility and the expanded `atOrBefore` predicate used for page ranks, so a character page's rank equals its leaderboard rank at query time. Only the current season is ranked; other characters show no rank.
+- **Pagination UI** uses the existing opaque cursor in `?cursor=`, 25 rows per page, forward "Next page" plus "Back to the top" (keyset pagination has no cheap "previous"). A malformed or repeated cursor shows a recovery notice without querying; a valid cursor whose row was later hidden still works (position-based). Under the documented consistency model (API.md), pages never duplicate or reorder rows; characters completed meanwhile can shift later ranks.
+- **Loading and failure states:** `/characters/[id]` has a `loading.tsx`. The leaderboards render their header, tabs and ranking rules at once and stream the rows behind a `<Suspense>` boundary keyed by the cursor (skeleton plus a "Loading leaderboard…" status). **Deviation from the gate's wording ("`loading.tsx`"), same intent:** with a route-level `leaderboards/loading.tsx`, Firefox intermittently dropped a "Next page" click made shortly after the page loaded (same route, new search params), sometimes leaving navigation stuck until reload. Measured on production builds with the same data: 4 of 40 first clicks lost with `loading.tsx`, 0 of 40 with no loading state, 0 of 50 with the keyed boundary; Chromium was unaffected, as were tab, row, character-page and home links (0 of 20 each). Likely a Next.js/React interaction; not investigated upstream. A failed leaderboard or featured query renders an inline, retryable message and logs only the route and error message (no request data), mirroring the API.
+- **Absolute URLs** (share link, canonical, `og:url`) use `NEXT_PUBLIC_SITE_URL` when set (required in production) and otherwise the request origin, accepting only a well-formed host; `og:image` uses the root `metadataBase`.
+- **OG image:** `opengraph-image.tsx` with the built-in `next/og` (no new dependency), 1200×630: crest, alignment, rarity, name, score. Character pages are indexable; the sample page's `noindex` went with it.
+- **Home "Featured characters"** is the top 3 of the all-characters board, streamed behind a Suspense skeleton and rendered per request (`connection()`), so no data is baked into the build.
+- **Caching:** all public data pages are dynamic per request; no CDN caching was added (moderation in Phase 6 must be able to hide a character immediately). Revisit with real traffic (Phase 8).
+
+**Known costs (measured on 50,000 rows, `EXPLAIN ANALYZE`):** first pages use the partial indexes (index-only scan, ≈0.05 ms). A cursor 25,000 rows deep still uses the index but applies the expanded OR predicate as a filter (≈11 ms; ADR-021 limitation). Rank counts are O(rank): the planner picks a sequential scan for deep ranks on the combined board (≈13 ms) and the indexes when selective. Acceptable for the MVP; recorded for the Phase 8 performance pass.

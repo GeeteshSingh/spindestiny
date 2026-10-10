@@ -39,6 +39,15 @@ Endpoints: `docs/API.md`. Decisions: ADR-023.
 - `src/components/spin/wheel-card.tsx`, `reel.tsx`, `share-button.tsx`: per-wheel states, reveal animation, sharing.
 - `src/lib/client/`: API client, reducer, reel frames, share logic, card mapping (all unit-tested).
 
+## Public pages (Phase 5)
+
+- `src/lib/server/public-data.ts`: request-scoped (React `cache`) access for server components: public character, ranks, leaderboard pages, public origin. Calls the same functions as the API.
+- `src/lib/characters/public-query.ts`: `findPublicCharacter`, the single visibility rule (completed and not hidden) behind `GET /api/characters/{id}`, the character page and its OG image.
+- `src/app/characters/[id]/`: `layout.tsx` (404 before streaming), `page.tsx` (card, date, ranks, share, metadata), `loading.tsx`, `opengraph-image.tsx`.
+- `src/app/leaderboards/leaderboard-view.tsx` + `src/components/leaderboard/`: board pages with cursor pagination, empty/error/end states; home featured top 3.
+
+Decisions: ADR-025.
+
 Decisions: ADR-024.
 
 ## Frontend structure (Phase 1)

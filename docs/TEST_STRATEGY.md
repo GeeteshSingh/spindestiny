@@ -1,6 +1,6 @@
 # SpinDestiny — Test Strategy
 
-> Status: Phase 2 tests implemented (`tests/unit/generation/`, `tests/unit/leaderboard/`, `tests/integration/migration.test.ts`); results in `TEST_REPORT.md`. Phase 3 tests implemented (`tests/unit/server/`, `tests/integration/sessions-api.test.ts`). Rules under test: `docs/GAME_RULES.md`.
+> Status: Phase 2 tests implemented (`tests/unit/generation/`, `tests/unit/leaderboard/`, `tests/integration/migration.test.ts`); results in `TEST_REPORT.md`. Phase 3 tests implemented (`tests/unit/server/`, `tests/integration/sessions-api.test.ts`). Phase 4: `tests/unit/client/`, `tests/unit/components/`, `tests/e2e/spin.spec.ts`. Phase 5: `tests/integration/public-pages.test.ts`, `tests/unit/components/{leaderboard,character-page}.test.tsx`, `tests/unit/server/public-data.test.ts`, `tests/e2e/public.spec.ts`. Rules under test: `docs/GAME_RULES.md`.
 
 ## Layers
 

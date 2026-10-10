@@ -48,6 +48,7 @@ npx playwright install chromium    # once per machine
 npm run build                      # browser tests run against the production build
 TEST_DATABASE_URL="postgresql://spindestiny:spindestiny_dev@localhost:5434/postgres" \
   npm run test:e2e                 # E2E, game flow, responsive and axe (creates/drops sd_test_e2e_*)
+# Also in Firefox: npx playwright install firefox, then E2E_FIREFOX=1 npm run test:e2e
 ```
 
 ## API

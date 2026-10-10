@@ -64,13 +64,14 @@ Evidence: `docs/TEST_REPORT.md`, Phase 4. Not verified: shared links resolve (ne
 
 ## Phase 5 — Leaderboards and sharing
 
-- [ ] Loading states (`loading.tsx`) added for the data-fetching routes (leaderboards, character pages). The root-level `loading.tsx` was removed in Phase 4: it wrapped every static page in a Suspense boundary, so prerendered pages briefly showed "Loading page" before their content (root cause of the intermittent Phase 1 e2e failure)
-- [ ] `/characters/[id]` renders completed, visible characters from the database (Phase 4 share links already point there and return 404 until this ships)
+- [x] Loading states for the data-fetching routes: `/characters/[id]/loading.tsx`; leaderboards stream their rows behind a cursor-keyed `<Suspense>` skeleton instead of a route-level `loading.tsx`, which made Firefox drop "Next page" clicks (measured; ADR-025). The root-level `loading.tsx` stays removed (Phase 4)
+- [x] `/characters/[id]` renders completed, visible characters from the database; the Phase 4 share link opens the same character in a fresh browser (e2e)
+- [x] Leaderboard query uses DB index (EXPLAIN ANALYZE on 50,000 rows: partial indexes for page queries; rank counts O(rank), see ADR-025)
+- [x] OG preview correct on character pages (title, description, canonical, `og:url`, `twitter:card`, generated 1200×630 PNG)
+- [x] 404 for non-existent character IDs (real HTTP 404 for unknown, malformed, unfinished and hidden ids; page, API and OG image)
+- [x] Paginated leaderboard does not load all records (25 per page, keyset cursor)
 
-- [ ] Leaderboard query uses DB index (EXPLAIN ANALYZE verified)
-- [ ] OG preview correct on character pages
-- [ ] 404 for non-existent character IDs
-- [ ] Paginated leaderboard does not load all records
+Evidence: `docs/TEST_REPORT.md`, Phase 5. Not verified: WebKit, real devices, screen readers, CI on GitHub Actions. Awaiting owner approval.
 
 ## Phase 6 — Admin
 

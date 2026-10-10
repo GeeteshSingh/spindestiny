@@ -15,6 +15,8 @@
 | Contact form content                  | User-submitted                                                    | Support                                   | Email relay; not persisted to DB                                                                     | Operator email retention                                                         |
 | Admin email                           | Env var / seed                                                    | Authentication                            | DB (`AdminUser`, bcrypt hash)                                                                        | Until account deleted                                                            |
 
+**Phase 5:** completed, visible characters are shown publicly at `/characters/{id}`, on the leaderboards and (top 3) on the home page: name, alignment, stats, traits, score, rarity, creation date and current ranks. No session, cookie, IP-derived or moderation data is rendered, serialized or put in metadata (asserted by unit, integration and e2e tests). Public pages set no cookies.
+
 **Phase 4:** the session cookie is set when a visitor presses "Start a new character" on `/spin` (via `POST /api/sessions`). Browsing without starting a character sets no cookies (checked by the e2e suite). The cookie policy and privacy pages describe `sd_session`, its purpose, protections and 7-day lifetime, and the retention of unfinished and completed characters.
 
 ## Data NOT collected in MVP

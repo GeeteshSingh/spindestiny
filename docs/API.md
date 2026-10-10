@@ -98,3 +98,10 @@ The `/spin` page uses these endpoints through `src/lib/client/spin-api.ts` (ADR-
 
 `200 { character }` for a completed, visible character; `404` otherwise (including
 unfinished characters, so their ids can't be probed).
+
+## Public pages (Phase 5)
+
+The pages don't call these endpoints over HTTP; they use the same server functions (ADR-025), so they share their rules:
+
+- `/characters/{id}`: same visibility as `GET /api/characters/{id}`; HTTP 404 otherwise. `/characters/{id}/opengraph-image` follows the same rule.
+- `/leaderboards`, `/leaderboards/heroes`, `/leaderboards/villains`: same order, eligibility and opaque cursor as `GET /api/leaderboards` (`?cursor=` from "Next page"; 25 per page). An invalid cursor shows a notice (HTTP 200) instead of 400.
