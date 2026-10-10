@@ -284,3 +284,18 @@ Values are read from server configuration with these defaults, validated at star
 **Verification:** the migration test creates its database with a deliberately locale-sensitive default (`LOCALE_PROVIDER icu ICU_LOCALE 'da'`), confirms that default really reorders the test ids (sensitivity check), checks via the catalog that `id` and the id key of `Character_pkey`, `character_board_all` and `character_board_side` use `"C"`, and checks that SQL ordering and keyset pagination over tied rows with hostile ids equal the TypeScript comparator. With the collation migration removed, 5 of these tests fail (verified). A unit test pins code-unit (not locale) comparison in the comparator.
 
 **Operational requirement:** production depends only on the built-in `"C"` collation, which every PostgreSQL installation has. Only the test fixture needs ICU (to create the Danish-default database); the official `postgres:16` images used locally and in CI include it.
+
+---
+
+## ADR-022: Timestamp precision and time zone contract
+
+**Date:** 2026-10-11
+**Status:** Accepted (owner asked to keep timestamp precision consistent between PostgreSQL and JavaScript)
+
+**Decision:**
+
+- Timestamp columns are `timestamp(3)` holding UTC at millisecond precision, matching JavaScript `Date`.
+- The application sets `createdAt`, `expiresAt` and `completedAt` explicitly from one `Date` per operation (e.g. a session and its character share the same `createdAt`; `expiresAt = createdAt + 7 days`), rather than using database defaults. Database `now()` has microsecond precision and is rounded on storage, which would make app-side and stored values differ.
+- Leaderboard cursors carry `createdAt` as integer epoch milliseconds read back from the database, so keyset comparisons are exact.
+- Application database access goes through Prisma (UTC). Raw SQL uses Prisma's tagged `$queryRaw`, not a separate `pg` client. Tests that use `pg` directly set `TZ=UTC`.
+- Verified on PostgreSQL 16: `.0005` rounds to `.001`; node-postgres on a non-UTC host stores local wall-clock time in timezone-less columns. Details: `OPERATIONS_RUNBOOK.md`.

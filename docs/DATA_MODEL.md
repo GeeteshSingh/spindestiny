@@ -102,6 +102,16 @@ Byte order on ASCII ids equals JavaScript code-unit order, whatever the database
 The primary key and both leaderboard indexes inherit the collation. Queries must not add a
 `COLLATE` override. Full contract and keyset predicate: ADR-021.
 
+### Applying the collation migration to a populated table
+
+Does not rewrite the table, but rebuilds the primary key and both leaderboard indexes under an
+`ACCESS EXCLUSIVE` lock (~1.15 s per 500k rows measured locally). Procedure and alternatives:
+`OPERATIONS_RUNBOOK.md`.
+
+### Timestamps
+
+`timestamp(3)`, UTC, millisecond precision, set by the application (ADR-022).
+
 ### Verification
 
 The migration test creates a throwaway database, runs `prisma migrate deploy`, checks the
