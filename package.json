@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "prisma generate --config prisma/config.ts && next build",
     "start": "next start",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
@@ -23,7 +23,8 @@
     "db:reset": "prisma migrate reset --config prisma/config.ts",
     "test:e2e": "playwright test",
     "db:up": "bash scripts/db-up.sh",
-    "test:integration": "vitest run --config vitest.integration.config.ts"
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "db:cleanup": "tsx scripts/cleanup-sessions.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",

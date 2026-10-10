@@ -40,13 +40,15 @@ Evidence: `docs/TEST_REPORT.md`, Phase 2. Awaiting owner approval.
 
 ## Phase 3 — Generation API and sessions
 
-- [ ] Integration tests pass (idempotency, duplicate requests)
-- [ ] Concurrent duplicate requests → exactly one character in DB
-- [ ] Browser refresh mid-spin returns same character (resume)
-- [ ] Unfinished, abandoned and expired characters never public
-- [ ] Client-supplied score/attributes/rarity rejected
-- [ ] Rate limits enforced with 429 + Retry-After
-- [ ] Leaderboard queries follow the ADR-021 ordering contract (no `COLLATE` override; expanded keyset predicate) and pass the hostile-collation integration test
+- [x] Integration tests pass (idempotency, duplicate requests)
+- [x] Concurrent duplicate requests → exactly one character in DB
+- [x] Browser refresh mid-spin returns same character (resume)
+- [x] Unfinished, abandoned and expired characters never public
+- [x] Client-supplied score/attributes/rarity rejected
+- [x] Rate limits enforced with 429 + Retry-After
+- [x] Leaderboard queries follow the ADR-021 ordering contract (no `COLLATE` override; expanded keyset predicate) and pass the hostile-collation integration test
+
+Evidence: `docs/TEST_REPORT.md`, Phase 3. Awaiting owner approval.
 
 ## Phase 4 — Wheel UI and animations
 
@@ -55,6 +57,8 @@ Evidence: `docs/TEST_REPORT.md`, Phase 2. Awaiting owner approval.
 - [ ] Reduced-motion: no spinning animation fires
 - [ ] Character card consistent after refresh
 - [ ] Full flow completable by keyboard only
+- [ ] Cookie policy and privacy pages describe the `sd_session` cookie before the UI calls the API
+- [ ] Client generates the Idempotency-Key with `crypto.randomUUID()` per new session and keeps it in memory only (docs/API.md)
 
 ## Phase 5 — Leaderboards and sharing
 

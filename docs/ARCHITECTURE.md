@@ -17,6 +17,20 @@
 
 `src/lib/leaderboard/order.ts` holds the approved comparator (score DESC, createdAt ASC, id ASC).
 
+## API and sessions (Phase 3)
+
+Route files under `src/app/api/` are thin; behaviour lives in testable modules with injected dependencies (database, config, rate-limit store, clock, random source):
+
+- `src/lib/api/handlers.ts`: request validation (strict Zod), CSRF origin check, cookies, error mapping, production wiring (`getApi`).
+- `src/lib/sessions/service.ts`: start/resume/replay, reveal and complete under a row lock, lazy expiry, retention cleanup.
+- `src/lib/sessions/view.ts`, `src/lib/characters/public-view.ts`: what clients may see (revealed results only; public character fields only).
+- `src/lib/sessions/crypto.ts`: public ids, HMAC session tokens, hashes.
+- `src/lib/rate-limit/`: fixed-window distinct-member limiter; in-memory and Upstash REST stores.
+- `src/lib/leaderboard/query.ts`, `cursor.ts`: keyset pagination per ADR-021.
+- `src/lib/server/config.ts`: validated server configuration.
+
+Endpoints: `docs/API.md`. Decisions: ADR-023.
+
 ## Frontend structure (Phase 1)
 
 - `src/app/globals.css`: design tokens (`@theme`) and the `prose-destiny` utility for long-form pages.

@@ -1,6 +1,6 @@
 # SpinDestiny — Test Strategy
 
-> Status: Phase 2 tests implemented (`tests/unit/generation/`, `tests/unit/leaderboard/`, `tests/integration/migration.test.ts`); results in `TEST_REPORT.md`. Phase 3 plan not yet written as tests. Rules under test: `docs/GAME_RULES.md`.
+> Status: Phase 2 tests implemented (`tests/unit/generation/`, `tests/unit/leaderboard/`, `tests/integration/migration.test.ts`); results in `TEST_REPORT.md`. Phase 3 tests implemented (`tests/unit/server/`, `tests/integration/sessions-api.test.ts`). Rules under test: `docs/GAME_RULES.md`.
 
 ## Layers
 

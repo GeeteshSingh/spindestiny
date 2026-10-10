@@ -46,6 +46,13 @@ npx playwright install chromium    # once per machine
 npm run build && npm run test:e2e  # E2E, responsive and axe checks against the production build
 ```
 
+## API
+
+The JSON API (sessions, reveals, leaderboards, characters) is documented in `docs/API.md`.
+Production needs `APP_HMAC_SECRET` (see `.env.example`). Local development works without it.
+
+Retention cleanup: `npm run db:cleanup` (see `docs/OPERATIONS_RUNBOOK.md`).
+
 ## Common commands
 
 ```bash

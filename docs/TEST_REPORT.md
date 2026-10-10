@@ -93,3 +93,30 @@ ADR-020's claim that lowercase base36 ids sort identically in Postgres and JavaS
 | Unit tests                                            | `npm run test:run`                             | PASS, 183/183 (adds code-unit vs locale comparator test)                                                                |
 
 Final re-verification of this correction: `format:check`, `lint`, `typecheck` (app + tests) pass; unit 183/183; database 32/32; `npm run build` passes (20 pages). E2E not re-run: no app, component or e2e file changed. Throwaway `sd_test_*` databases confirmed dropped.
+
+## Phase 3 — API, sessions, rate limiting, persistence
+
+**Date:** 2026-10-11
+**Environment:** Linux, Node 22.23, Prisma 7.10.0, PostgreSQL 16 (throwaway `sd_test_*` databases with a Danish ICU default collation), integration process time zone `Asia/Kolkata`, Chromium headless shell 156
+
+| Check                        | Command                                                     | Result                                                                        |
+| ---------------------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Formatting, lint, type check | `npm run format:check`, `npm run lint`, `npm run typecheck` | PASS (exit 0)                                                                 |
+| Unit tests                   | `npm run test:run`                                          | PASS, 226/226 (43 new: config, crypto, rate limiter, request helpers, cursor) |
+| Database/API tests           | `TEST_DATABASE_URL=… npm run test:integration`              | PASS, 78/78 (46 new API tests + 32 migration tests)                           |
+| Production build             | `npm run build` (now runs `prisma generate` first)          | PASS; 6 dynamic API routes + 20 static pages                                  |
+| E2E (Phase 1 suite)          | `npx playwright test`                                       | PASS, 67/67 (1 run)                                                           |
+| HTTP smoke via `next start`  | curl against a throwaway migrated database                  | PASS (see below)                                                              |
+
+API tests cover: cookie attributes (HttpOnly, SameSite=Lax, Path=/, 7-day expiry; Secure in production) and hash-only storage; no unrevealed values in any response; one millisecond-precise UTC timestamp for session and character (checked across a date boundary in Asia/Kolkata); resume; idempotent replay; 20 concurrent starts with one key → one session and character; missing/invalid key and client-supplied fields → 400 with nothing created; cross-site → 403; rate limits (429 + Retry-After, window reset, hourly limit, resumes/replays free, per-IP and per-session independence, no raw IP stored); reveals (only that wheel, repeatable, trait details, invalid wheels/extra fields → 400 with no change, 404 without session, auto-complete on last wheel); complete (reveals remaining, preserves reveal order, 20 concurrent completes → one `completedAt`, body fields rejected, new character after completion); expiry boundary (resumable at expiresAt − 1 ms, 410 at expiresAt, status EXPIRED); retention cleanup (nothing deleted at 30 days − 1 ms after expiry, unfinished sessions deleted at 30 days, completed and open sessions untouched); public characters (404 for unfinished, hidden, malformed, unknown; no private fields); leaderboards (multi-page order equals the comparator, consecutive ranks, hero/villain filters, public fields only, invalid board/cursor/limit/extra parameter → 400, Prisma's actual page queries use the partial indexes per `EXPLAIN`).
+
+**Mutation checks** (deliberate bug, then restored and verified identical): expiry off-by-one → 1 failure; leaking unrevealed results → 2; rate-limit hits not recorded → 5; keyset including the cursor row → 2; removing the row lock → initially **not caught**. The concurrency test advanced a shared clock before the requests ran, so double completions wrote identical timestamps. Fixed the test (clock advances on every read); the no-lock mutation now fails 3/3 runs and the real code passes 3/3.
+
+**HTTP smoke** (`next start`, production mode): without `APP_HMAC_SECRET` every API route fails closed with 500 and logs `api_config_error` (pages unaffected). With a secret: start 201 with `Secure; HttpOnly; SameSite=lax; Path=/` cookie expiring in 7 days; replay 200; no key 400; cross-site 403; `{"score":680}` 400; resume shows 0 revealed and no character; reveal 200; complete 200; character 200; unknown character 404; leaderboard 200; bad board 400; pages set no cookies; no server errors.
+
+### Not run in Phase 3
+
+- Upstash store against a real Upstash database (unit-tested with a mocked REST API only; no credentials).
+- New CI behaviour on GitHub Actions (only the same commands locally).
+- Load or performance testing of the API and deep leaderboard pages.
+- E2E repeated only once this phase; the intermittent Phase 1 flake documented above was not seen.

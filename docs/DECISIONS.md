@@ -297,5 +297,24 @@ Values are read from server configuration with these defaults, validated at star
 - Timestamp columns are `timestamp(3)` holding UTC at millisecond precision, matching JavaScript `Date`.
 - The application sets `createdAt`, `expiresAt` and `completedAt` explicitly from one `Date` per operation (e.g. a session and its character share the same `createdAt`; `expiresAt = createdAt + 7 days`), rather than using database defaults. Database `now()` has microsecond precision and is rounded on storage, which would make app-side and stored values differ.
 - Leaderboard cursors carry `createdAt` as integer epoch milliseconds read back from the database, so keyset comparisons are exact.
-- Application database access goes through Prisma (UTC). Raw SQL uses Prisma's tagged `$queryRaw`, not a separate `pg` client. Tests that use `pg` directly set `TZ=UTC`.
+- Application database access goes through Prisma (UTC). Raw SQL uses Prisma's tagged `$queryRaw`, not a separate `pg` client. Integration tests deliberately run with a non-UTC process time zone (`Asia/Kolkata`) to catch time zone bugs; tests that use `pg` directly only compare values written through `pg`.
 - Verified on PostgreSQL 16: `.0005` rounds to `.001`; node-postgres on a non-UTC host stores local wall-clock time in timezone-less columns. Details: `OPERATIONS_RUNBOOK.md`.
+
+---
+
+## ADR-023: Session tokens, idempotency and failure modes (Phase 3)
+
+**Date:** 2026-10-11
+**Status:** Accepted (implementation choices within the approved Phase 3 scope)
+
+**Decisions:**
+
+- **Cookie token = HMAC(APP_HMAC_SECRET, idempotency key).** Deterministic, so concurrent or retried "start" requests with the same key all receive the same cookie and exactly one session is created (unique index on the hashed key). The database stores only SHA-256 hashes of the token and the key. Consequence: the idempotency key is a credential; clients keep it in memory only (docs/API.md). Rotating `APP_HMAC_SECRET` invalidates existing cookies (unfinished sessions can no longer be resumed).
+- **One open session per visitor:** a start request with a cookie for an open session resumes it, whatever idempotency key is sent.
+- **Rate limits count distinct members** in fixed windows: new sessions are counted per hashed IP by idempotency key (so retries are free); reveals are counted per session per request. Values come from configuration (ADR-018).
+- **Fail-open rate limiting:** if the rate-limit store errors (e.g. Upstash outage), the request is allowed and `rate_limit_store_error` is logged. Rate limits are an abuse brake, not a security boundary.
+- **Without Upstash**, limits are per server instance (in memory). Production logs a warning at startup.
+- **Reveal/complete** lock the session row (`SELECT … FOR UPDATE`) inside a transaction, so concurrent requests cannot lose a reveal or set `completedAt` twice. Revealing the last wheel completes the character.
+- **Expiry** is applied lazily on access (status becomes `EXPIRED` at `expiresAt`) and by the cleanup job (`npm run db:cleanup`), which also deletes expired, unfinished sessions 30 days after expiry. Scheduling the job belongs to deployment (Phase 11).
+- **Leaderboard ranks** are computed with an index-backed `count` of rows ahead of the cursor. Cost grows with page depth; acceptable for MVP, revisit with real traffic.
+- **Client IP** for rate limiting comes from `x-real-ip` / first `x-forwarded-for` entry. Trustworthy on Vercel; on other hosts clients can spoof it, which only spreads one abuser across buckets.
