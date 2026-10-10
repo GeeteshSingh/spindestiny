@@ -50,6 +50,20 @@ describe("leaderboard order: score DESC, createdAt ASC, id ASC", () => {
     expect(sortLeaderboard(entries).map((e) => e.id)).toEqual(["bbbbbbbbbbbb", "aaaaaaaaaaaa"]);
   });
 
+  it("compares ids by code unit, not by locale (ADR-021)", () => {
+    const at = t("2026-01-01T00:00:00.000Z");
+    const ids = ["zz0000000000", "aa0000000000", "a00000000000", "z00000000000"];
+    const sorted = sortLeaderboard(ids.map((id) => ({ id, score: 400, createdAt: at })));
+    expect(sorted.map((e) => e.id)).toEqual([
+      "a00000000000",
+      "aa0000000000",
+      "z00000000000",
+      "zz0000000000",
+    ]);
+    // A locale-aware comparison would differ: Danish sorts "aa" after "z".
+    expect([...ids].sort((a, b) => a.localeCompare(b, "da"))).not.toEqual(sorted.map((e) => e.id));
+  });
+
   it("returns 0 only for the same position", () => {
     const a = { id: "aaaaaaaaaaaa", score: 1, createdAt: t("2026-01-01") };
     expect(compareLeaderboard(a, { ...a })).toBe(0);

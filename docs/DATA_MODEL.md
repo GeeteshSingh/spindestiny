@@ -93,15 +93,20 @@ CREATE INDEX character_board_side ON "Character" (season, alignment, score DESC,
 
 ### Ids and ordering consistency
 
-Public ids are exactly 12 characters from `[0-9a-z]` (enforced by a `CHECK`). With a fixed
-length and only digits and lowercase letters, Postgres's collation and JavaScript string
-comparison put ids in the same order, so the `id ASC` tie-break is identical in SQL and in
-the TypeScript comparator. An integration test checks this on the real database.
+Public ids are exactly 12 characters from `[0-9a-z]` (enforced by a `CHECK`). The id format
+alone does **not** guarantee that Postgres and JavaScript agree: a column inherits the
+database's default collation, and locale-sensitive collations reorder valid ids (Danish ICU
+sorts `aa…` after `zz…`). So `"Character"."id"` is declared `COLLATE "C"` (migration
+`20261011000000_character_id_collation`, raw SQL because Prisma cannot express collations).
+Byte order on ASCII ids equals JavaScript code-unit order, whatever the database default.
+The primary key and both leaderboard indexes inherit the collation. Queries must not add a
+`COLLATE` override. Full contract and keyset predicate: ADR-021.
 
 ### Verification
 
 The migration test creates a throwaway database, runs `prisma migrate deploy`, checks the
-indexes and constraints, runs `prisma migrate diff --config prisma/config.ts
+indexes and constraints, checks the id collation contract on a database whose default
+collation is deliberately locale-sensitive (Danish ICU), runs `prisma migrate diff --config prisma/config.ts
 --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code`
 (must report no difference), and drops the database.
 

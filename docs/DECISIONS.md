@@ -255,5 +255,32 @@ Values are read from server configuration with these defaults, validated at star
 
 - Declare the partial indexes in `schema.prisma` using Prisma 7.10's `partialIndexes` preview feature. Verified that it generates `CREATE INDEX … WHERE (…)` as planned. Preview status means syntax may change on a Prisma upgrade; the migration test catches that.
 - Keep `CHECK` constraints as raw SQL appended to the migration (Prisma does not model them).
-- Public ids: 12 lowercase base36 characters (instead of the earlier base62 proposal) so Postgres and JavaScript order ids identically for the `id ASC` tie-break, regardless of database collation.
+- Public ids: 12 lowercase base36 characters (instead of the earlier base62 proposal).
+- ~~…so Postgres and JavaScript order ids identically regardless of database collation.~~ **Corrected by ADR-021:** this claim was wrong. Locale-sensitive collations can order valid ids differently (Danish ICU sorts `aa…` after `zz…`). The id format alone does not guarantee matching order; the column collation does.
 - Always pass `--config prisma/config.ts` to Prisma CLI commands. Without it, `prisma migrate diff` in 7.10 exits 0 with no output even when it could not run, which would make a drift check falsely pass. The migration test asserts the diff command ran (`--exit-code`, exit 0 means empty).
+
+---
+
+## ADR-021: Leaderboard ordering contract (id collation)
+
+**Date:** 2026-10-11
+**Status:** Proposed by implementation, awaiting owner approval. Corrects ADR-020. Does not change the approved order (ADR-016).
+
+**Context:** ADR-020 claimed fixed-length lowercase base36 ids sort identically in Postgres and JavaScript "regardless of database collation". That is false: a column without an explicit collation inherits the database default, and locale-sensitive collations reorder valid ids. Verified on PostgreSQL 16: under `da-x-icu`, `aa0000000000` sorts after `zz0000000000`; under `"C"` and in JavaScript it sorts second. Managed Postgres providers choose their own default collation, so production cannot rely on it.
+
+**Decision (production ordering contract):**
+
+| Key         | Type and semantics                                                             | SQL               | TypeScript (`compareLeaderboard`)           |
+| ----------- | ------------------------------------------------------------------------------ | ----------------- | ------------------------------------------- |
+| `score`     | integer, descending                                                            | `score DESC`      | `b.score - a.score`                         |
+| `createdAt` | `timestamp(3)` (UTC, millisecond precision), ascending                         | `"createdAt" ASC` | `a.createdAt.getTime() - b…`                |
+| `id`        | ASCII `[0-9a-z]{12}` (CHECK), byte order via column collation `"C"`, ascending | `id ASC`          | UTF-16 code-unit `<`, never `localeCompare` |
+
+- `"Character"."id"` is declared `COLLATE "C"` (migration `20261011000000_character_id_collation`). The primary key and both partial leaderboard indexes inherit it, so the index order is byte order and matches the query.
+- For ASCII strings, byte order (`"C"`) and JavaScript code-unit order are identical, independent of the database's default collation, encoding (any ASCII-compatible encoding) or locale provider.
+- Phase 3 queries must use `ORDER BY score DESC, "createdAt" ASC, id ASC` with **no** `COLLATE` override, so they use the column collation and the leaderboard indexes. Keyset pagination must use the expanded predicate `score < $s OR (score = $s AND ("createdAt" > $t OR ("createdAt" = $t AND id > $id)))` (a row-value comparison cannot express the mixed DESC/ASC order).
+- Prisma cannot express column collations; the raw-SQL migration is not reported as drift (verified by `migrate diff --exit-code`).
+
+**Verification:** the migration test creates its database with a deliberately locale-sensitive default (`LOCALE_PROVIDER icu ICU_LOCALE 'da'`), confirms that default really reorders the test ids (sensitivity check), checks via the catalog that `id` and the id key of `Character_pkey`, `character_board_all` and `character_board_side` use `"C"`, and checks that SQL ordering and keyset pagination over tied rows with hostile ids equal the TypeScript comparator. With the collation migration removed, 5 of these tests fail (verified). A unit test pins code-unit (not locale) comparison in the comparator.
+
+**Operational requirement:** production depends only on the built-in `"C"` collation, which every PostgreSQL installation has. Only the test fixture needs ICU (to create the Danish-default database); the official `postgres:16` images used locally and in CI include it.

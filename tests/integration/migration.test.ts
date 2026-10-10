@@ -21,6 +21,7 @@ import { seededRandom, spread } from "../helpers/random";
 const ROOT = join(import.meta.dirname, "../..");
 const PRISMA = join(ROOT, "node_modules", ".bin", "prisma");
 const DB_PREFIX = "sd_test_";
+const HOSTILE_ICU_LOCALE = "da";
 
 const adminUrl = process.env.TEST_DATABASE_URL;
 if (!adminUrl) {
@@ -47,7 +48,12 @@ let migrateOutput = "";
 
 beforeAll(async () => {
   await admin.connect();
-  await admin.query(`CREATE DATABASE "${dbName}"`);
+  // Deliberately locale-sensitive default collation (Danish ICU sorts "aa" after "z"),
+  // so any ordering that silently depends on the database default fails here.
+  await admin.query(
+    `CREATE DATABASE "${dbName}" TEMPLATE template0 ENCODING 'UTF8'
+     LOCALE_PROVIDER icu ICU_LOCALE '${HOSTILE_ICU_LOCALE}' LOCALE 'en_US.utf8'`
+  );
   await admin.query(`CREATE DATABASE "${shadowName}"`);
   migrateOutput = execFileSync(PRISMA, ["migrate", "deploy", "--config", "prisma/config.ts"], {
     cwd: ROOT,
@@ -189,14 +195,16 @@ async function expectRejected(promise: Promise<unknown>, code: string, constrain
 // ---------------------------------------------------------------------------
 
 describe("migration on a fresh database", () => {
-  it("applies the init migration", async () => {
+  it("applies all migrations in order", async () => {
     expect(migrateOutput).toMatch(/20261010000000_init/);
     const { rows } = await db.query(
-      `SELECT migration_name, finished_at FROM _prisma_migrations ORDER BY started_at`
+      `SELECT migration_name, finished_at FROM _prisma_migrations ORDER BY migration_name`
     );
-    expect(rows).toHaveLength(1);
-    expect(rows[0].migration_name).toBe("20261010000000_init");
-    expect(rows[0].finished_at).not.toBeNull();
+    expect(rows.map((r) => r.migration_name)).toEqual([
+      "20261010000000_init",
+      "20261011000000_character_id_collation",
+    ]);
+    expect(rows.every((r) => r.finished_at !== null)).toBe(true);
   });
 
   it("schema, migrations and database have no drift", () => {
@@ -379,6 +387,106 @@ describe("CHECK constraints", () => {
     } finally {
       await db.query("ROLLBACK");
     }
+  });
+});
+
+describe("id ordering contract (ADR-021)", () => {
+  // Valid ids (12 lowercase base36) on which Danish collation and byte order disagree.
+  const hostileIds = [
+    "zz0000000000",
+    "aa0000000000",
+    "ab0000000000",
+    "a00000000000",
+    "z00000000000",
+    "0aa000000000",
+    "yy0000000000",
+  ];
+  const byteOrder = [...hostileIds].sort(); // JavaScript code-unit order
+
+  it("runs on a database whose default collation is locale-sensitive", async () => {
+    const { rows } = await db.query(
+      `SELECT datlocprovider, daticulocale FROM pg_database WHERE datname = current_database()`
+    );
+    expect(rows[0]).toEqual({ datlocprovider: "i", daticulocale: HOSTILE_ICU_LOCALE });
+  });
+
+  it("the test database really would reorder ids under its default collation", async () => {
+    // Sensitivity check: proves this fixture can detect a collation mismatch.
+    const { rows } = await db.query(
+      `SELECT x FROM unnest($1::text[]) AS t(x) ORDER BY x`, // database default collation
+      [hostileIds]
+    );
+    expect(rows.map((r) => r.x)).not.toEqual(byteOrder);
+  });
+
+  it('declares "Character"."id" with the C collation', async () => {
+    const { rows } = await db.query(
+      `SELECT c.collname FROM pg_attribute a
+       JOIN pg_collation c ON c.oid = a.attcollation
+       WHERE a.attrelid = '"Character"'::regclass AND a.attname = 'id'`
+    );
+    expect(rows).toEqual([{ collname: "C" }]);
+  });
+
+  it("uses the C collation for id in the primary key and both leaderboard indexes", async () => {
+    const { rows } = await db.query(
+      `SELECT ic.relname AS index, coll.collname
+       FROM pg_index i
+       JOIN pg_class ic ON ic.oid = i.indexrelid
+       JOIN LATERAL unnest(i.indkey::int2[], i.indcollation::oid[]) AS k(attnum, coll_oid) ON true
+       JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = k.attnum
+       JOIN pg_collation coll ON coll.oid = k.coll_oid
+       WHERE i.indrelid = '"Character"'::regclass AND a.attname = 'id'
+       ORDER BY ic.relname`
+    );
+    expect(rows).toEqual([
+      { index: "Character_pkey", collname: "C" },
+      { index: "character_board_all", collname: "C" },
+      { index: "character_board_side", collname: "C" },
+    ]);
+  });
+
+  it("orders hostile ids exactly like the TypeScript comparator", async () => {
+    await db.query(`DELETE FROM "Character"`);
+    const createdAt = new Date("2026-10-10T00:00:00Z");
+    const completedAt = new Date("2026-10-11T00:00:00Z");
+    for (const id of hostileIds) {
+      await insertCharacter({ ...rowWithScore(400), id, createdAt, completedAt });
+    }
+    const entries = hostileIds.map((id) => ({ id, score: 400, createdAt }));
+    const { rows } = await db.query(
+      `SELECT id FROM "Character"
+       WHERE season = 1 AND "completedAt" IS NOT NULL AND "hiddenAt" IS NULL
+       ORDER BY score DESC, "createdAt" ASC, id ASC`
+    );
+    expect(rows.map((r) => r.id)).toEqual(byteOrder);
+    expect(rows.map((r) => r.id)).toEqual(sortLeaderboard(entries).map((e) => e.id));
+  });
+
+  it("keyset pagination over tied ids follows the same order", async () => {
+    // Phase 3 contract: (score DESC, createdAt ASC, id ASC) keyset predicate.
+    const pageSize = 2;
+    const seen: string[] = [];
+    let cursor: { score: number; createdAt: Date; id: string } | null = null;
+    for (;;) {
+      const params: unknown[] = [pageSize];
+      let where = `season = 1 AND "completedAt" IS NOT NULL AND "hiddenAt" IS NULL`;
+      if (cursor) {
+        params.push(cursor.score, cursor.createdAt, cursor.id);
+        where += ` AND (score < $2 OR (score = $2 AND ("createdAt" > $3
+                   OR ("createdAt" = $3 AND id > $4))))`;
+      }
+      const { rows } = await db.query(
+        `SELECT id, score, "createdAt" FROM "Character" WHERE ${where}
+         ORDER BY score DESC, "createdAt" ASC, id ASC LIMIT $1`,
+        params
+      );
+      if (rows.length === 0) break;
+      seen.push(...rows.map((r) => r.id as string));
+      const last = rows.at(-1)!;
+      cursor = { score: last.score, createdAt: last.createdAt, id: last.id };
+    }
+    expect(seen).toEqual(byteOrder);
   });
 });
 

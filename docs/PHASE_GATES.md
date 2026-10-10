@@ -46,6 +46,7 @@ Evidence: `docs/TEST_REPORT.md`, Phase 2. Awaiting owner approval.
 - [ ] Unfinished, abandoned and expired characters never public
 - [ ] Client-supplied score/attributes/rarity rejected
 - [ ] Rate limits enforced with 429 + Retry-After
+- [ ] Leaderboard queries follow the ADR-021 ordering contract (no `COLLATE` override; expanded keyset predicate) and pass the hostile-collation integration test
 
 ## Phase 4 — Wheel UI and animations
 

@@ -3,8 +3,11 @@
  * (generation time) ascending, then id ascending. completedAt decides whether a
  * character is listed at all, never where.
  *
- * Ids are 12 lowercase base36 characters, so plain string comparison here matches
- * Postgres `ORDER BY id` (verified against the database in the migration test).
+ * Ids compare by UTF-16 code unit (`<`), never `localeCompare`. Ids are ASCII-only
+ * (12 lowercase base36 characters, enforced by a CHECK), and the "Character"."id"
+ * column uses the "C" collation, so Postgres `ORDER BY id` compares bytes and gives
+ * the same order whatever the database's default collation (ADR-021). Verified in
+ * tests/integration/migration.test.ts on a database with a Danish ICU default.
  */
 export type LeaderboardEntry = { score: number; createdAt: Date; id: string };
 

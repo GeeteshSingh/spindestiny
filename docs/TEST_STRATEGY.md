@@ -172,6 +172,7 @@ configured weights at α = 0.001. Fixed seed makes it deterministic, so not flak
 - Partial leaderboard indexes exist with the expected columns, sort order and `WHERE` predicate (checked in `pg_indexes`), and the planner can use them for the leaderboard query.
 - Consistency: `prisma migrate diff --config prisma/config.ts --from-migrations prisma/migrations --to-schema prisma/schema.prisma --exit-code` reports no difference (always run with `--config`; without it Prisma 7.10 exits 0 silently without diffing), and `prisma generate` succeeds and the generated client can write and read a character on the migrated database.
 - Ordering: `ORDER BY score DESC, "createdAt" ASC, id ASC` in Postgres returns the same order as the TypeScript comparator for the same rows.
+- Collation contract (ADR-021): the test database is created with a locale-sensitive default (`ICU_LOCALE 'da'`); a sensitivity check proves that default reorders the test ids; the catalog shows `"C"` for `id` and for the id key of the primary key and both leaderboard indexes; ids on which Danish and byte order disagree (`aa…`, `zz…`) sort identically in SQL, in keyset pagination and in the comparator. Unit test: the comparator uses code-unit, not locale, comparison.
 
 ## Phase 3 test plan: API and sessions (integration, Vitest + real Postgres)
 

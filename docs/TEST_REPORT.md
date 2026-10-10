@@ -81,3 +81,15 @@ Database tests: migration applies on a fresh database; `prisma migrate diff --ex
 ### Known issues
 
 - **Intermittent Phase 1 e2e failures under full-suite load** (pre-existing tests; Phase 2 changed no app, component or e2e files). Seen twice in 7 runs, each time a different test: `/leaderboards/villains` main text read as 12 characters (the `loading.tsx` "Loading page" fallback text), and axe on `/` at 1280px. Neither reproduced in isolation (10/10 and 15/15). Likely causes: the e2e test reading the page before the loading fallback is replaced, and axe measuring contrast while the landing hero's fade-in animation is still running. Proposed fix (needs approval, outside Phase 2 scope): wait for finite animations to finish and for the loading fallback to disappear before asserting.
+
+### Phase 2 correction: id ordering contract (2026-10-11)
+
+ADR-020's claim that lowercase base36 ids sort identically in Postgres and JavaScript "regardless of database collation" was wrong. Verified counterexample on PostgreSQL 16: `da-x-icu` orders `a00000000000 ab0000000000 z00000000000 zz0000000000 aa0000000000`; `"C"` and JavaScript order `a00000000000 aa0000000000 ab0000000000 z00000000000 zz0000000000`. Fixed by declaring `"Character"."id"` `COLLATE "C"` in a new migration (ADR-021).
+
+| Check                                                 | Command                                        | Result                                                                                                                  |
+| ----------------------------------------------------- | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| Database tests (now on a Danish-ICU-default database) | `TEST_DATABASE_URL=… npm run test:integration` | PASS, 32/32 (26 existing + 6 collation-contract tests)                                                                  |
+| Mutation: collation migration removed                 | same                                           | 5 tests failed as expected (migration list, column collation, index collations, hostile-id ordering, keyset pagination) |
+| Unit tests                                            | `npm run test:run`                             | PASS, 183/183 (adds code-unit vs locale comparator test)                                                                |
+
+Final re-verification of this correction: `format:check`, `lint`, `typecheck` (app + tests) pass; unit 183/183; database 32/32; `npm run build` passes (20 pages). E2E not re-run: no app, component or e2e file changed. Throwaway `sd_test_*` databases confirmed dropped.
