@@ -22,7 +22,13 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  // Chromium always; Firefox on request (E2E_FIREFOX=1, needs `npx playwright install firefox`).
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    ...(process.env.E2E_FIREFOX === "1"
+      ? [{ name: "firefox", use: { ...devices["Desktop Firefox"] } }]
+      : []),
+  ],
   // Tests run against the production build: `npm run build` first.
   webServer: {
     command: `npx next start -p ${PORT}`,

@@ -1,8 +1,7 @@
-/** Every page route that must render with real content in Phase 1. */
+/** Every static page route that must render with real content. Character pages: public.spec.ts. */
 export const pageRoutes = [
   "/",
   "/spin",
-  "/characters/demo",
   "/leaderboards",
   "/leaderboards/heroes",
   "/leaderboards/villains",

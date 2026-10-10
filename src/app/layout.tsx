@@ -40,7 +40,12 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className={`${grenze.variable} ${atkinson.variable}`}>
+    <html
+      lang="en"
+      className={`${grenze.variable} ${atkinson.variable}`}
+      // Lets Next.js turn off the smooth scrolling (globals.css) during route changes.
+      data-scroll-behavior="smooth"
+    >
       <body className="flex min-h-dvh flex-col antialiased">
         <a
           href="#main"

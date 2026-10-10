@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
-import { LeaderboardView } from "../leaderboard-view";
+import { LeaderboardView, type LeaderboardSearchParams } from "../leaderboard-view";
 
 export const metadata: Metadata = {
   title: "Hero leaderboard",
   description: "The highest-scoring SpinDestiny heroes.",
 };
 
-export default function HeroLeaderboardPage() {
-  return <LeaderboardView board="heroes" />;
+export default function HeroLeaderboardPage({
+  searchParams,
+}: {
+  searchParams: LeaderboardSearchParams;
+}) {
+  return <LeaderboardView board="heroes" searchParams={searchParams} />;
 }

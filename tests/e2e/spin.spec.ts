@@ -427,8 +427,15 @@ test.describe("completed character", () => {
     await expect(page.getByText("Link copied")).toHaveCount(0);
   });
 
-  test("falls back to copying the link to the clipboard", async ({ page, context }) => {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  test("falls back to copying the link to the clipboard", async ({
+    page,
+    context,
+    browserName,
+  }) => {
+    // Firefox has no clipboard permissions to grant; it allows these reads in tests.
+    if (browserName === "chromium") {
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    }
     await page.addInitScript(() => {
       Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
     });

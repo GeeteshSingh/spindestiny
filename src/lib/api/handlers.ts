@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { z } from "zod";
-import { toPublicCharacter } from "@/lib/characters/public-view";
+import { findPublicCharacter } from "@/lib/characters/public-query";
 import { getDb } from "@/lib/db";
 import { cryptoRandom } from "@/lib/generation/random";
 import { rulesV1 } from "@/lib/generation/rules-v1";
@@ -10,7 +10,6 @@ import { CURRENT_SEASON, listLeaderboard } from "@/lib/leaderboard/query";
 import { MemoryRateLimitStore } from "@/lib/rate-limit/memory-store";
 import { UpstashRateLimitStore } from "@/lib/rate-limit/upstash-store";
 import { loadServerConfig } from "@/lib/server/config";
-import { PUBLIC_ID_PATTERN } from "@/lib/sessions/crypto";
 import {
   completeSession,
   getSession,
@@ -192,13 +191,9 @@ export function createApi(deps: ApiDeps) {
     /** GET /api/characters/{id} — completed, visible characters only. */
     character: (_request: NextRequest, id: string) =>
       withErrors("GET /api/characters/[id]", async () => {
-        const notFound = () => fail("not_found", "Character not found.", 404);
-        if (!PUBLIC_ID_PATTERN.test(id)) return notFound();
-        const character = await deps.db.character.findFirst({
-          where: { id, completedAt: { not: null }, hiddenAt: null },
-        });
-        if (!character) return notFound();
-        return ok({ character: toPublicCharacter(deps.rules, character) });
+        const character = await findPublicCharacter(deps.db, deps.rules, id);
+        if (!character) return fail("not_found", "Character not found.", 404);
+        return ok({ character });
       }),
   };
 }

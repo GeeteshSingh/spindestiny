@@ -1,74 +1,95 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { CharacterCard, type CharacterCardData } from "@/components/character/character-card";
+import Link from "next/link";
+import { CharacterCard } from "@/components/character/character-card";
+import { ShareButton } from "@/components/spin/share-button";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
-import { Notice } from "@/components/ui/notice";
-
-/**
- * Character pages are backed by the database in a later phase. Until then the
- * only id that resolves is "demo": a clearly labelled sample used to review
- * the card design. Every other id returns 404.
- */
-const SAMPLE_ID = "demo";
-
-const sample: CharacterCardData = {
-  name: "Sample: Vessa of the Ninth Bell",
-  alignment: "villain",
-  rarity: "Sample rarity",
-  score: null,
-  stats: [
-    { label: "Strength", value: 42 },
-    { label: "Speed", value: 77 },
-    { label: "Intelligence", value: 88 },
-    { label: "Durability", value: 31 },
-    { label: "Stamina", value: 56 },
-    { label: "Luck", value: 12 },
-  ],
-  traits: [
-    { label: "Primary power", value: "Echo-binding" },
-    { label: "Secondary ability", value: "Lantern sight" },
-    { label: "Weapon", value: "Cracked bell-hammer" },
-    { label: "Companion", value: "A very judgmental moth" },
-  ],
-};
+import type { PublicCharacter } from "@/lib/characters/public-view";
+import { toCharacterCardData } from "@/lib/client/character-card-data";
+import { formatDate, withArticle } from "@/lib/format";
+import { getCharacterRanks, getPublicCharacter, publicOrigin } from "@/lib/server/public-data";
 
 type Props = { params: Promise<{ id: string }> };
 
-// Only the sample is prerendered; any other id is a 404 before rendering starts
-// (a streamed notFound() would otherwise be sent with HTTP 200).
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return [{ id: SAMPLE_ID }];
+function describe(c: PublicCharacter): string {
+  return `${c.name} is ${withArticle(`${c.rarity} ${c.alignment}`)} from SpinDestiny with a final score of ${c.score}.`;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
-  if (id !== SAMPLE_ID) return {};
+  const character = await getPublicCharacter(id);
+  // The layout answers 404; never describe a non-public id.
+  if (!character) return { robots: { index: false } };
+  const url = `${await publicOrigin()}/characters/${character.id}`;
+  const description = describe(character);
   return {
-    title: "Sample character card",
-    description: "A labelled sample showing how a SpinDestiny character card will look.",
-    robots: { index: false, follow: true },
+    title: character.name,
+    description,
+    alternates: { canonical: url },
+    openGraph: { type: "profile", url, title: character.name, description },
+    twitter: { card: "summary_large_image", title: character.name, description },
   };
 }
 
 export default async function CharacterPage({ params }: Props) {
   const { id } = await params;
-  if (id !== SAMPLE_ID) notFound();
+  const character = await getPublicCharacter(id);
+  if (!character) notFound();
+  const [ranks, origin] = await Promise.all([getCharacterRanks(id), publicOrigin()]);
+  const sideBoard = character.alignment === "hero" ? "heroes" : "villains";
 
   return (
     <Container className="py-12 sm:py-16">
-      <h1 className="sr-only">Sample character card</h1>
-      <Notice
-        tone="sample"
-        title="This is a sample, not a generated character"
-        className="mb-8 max-w-3xl"
-      >
-        The name, stats and traits below were written by hand to preview the card layout. This
-        character has no score or ranking and doesn&apos;t appear on any leaderboard.
-      </Notice>
-      <CharacterCard character={sample} />
+      <CharacterCard character={toCharacterCardData(character)} headingLevel="h1" />
+
+      <div className="mt-8 grid gap-8 md:grid-cols-[minmax(0,1fr)_minmax(0,20rem)] md:items-start">
+        <dl className="grid gap-4 sm:grid-cols-3" data-testid="character-facts">
+          <div>
+            <dt className="text-sm text-ink-faint">Created</dt>
+            <dd className="font-bold text-ink">
+              <time dateTime={character.createdAt}>{formatDate(character.createdAt)}</time>
+            </dd>
+          </div>
+          {ranks.all !== null ? (
+            <div>
+              <dt className="text-sm text-ink-faint">All characters</dt>
+              <dd className="font-bold text-ink">
+                <Link href="/leaderboards" className="underline-offset-4 hover:underline">
+                  Rank <span className="tabular-nums">{ranks.all}</span>
+                </Link>
+              </dd>
+            </div>
+          ) : null}
+          {ranks.side !== null ? (
+            <div>
+              <dt className="text-sm text-ink-faint">
+                {character.alignment === "hero" ? "Heroes" : "Villains"}
+              </dt>
+              <dd className="font-bold text-ink">
+                <Link
+                  href={`/leaderboards/${sideBoard}`}
+                  className="underline-offset-4 hover:underline"
+                >
+                  Rank <span className="tabular-nums">{ranks.side}</span>
+                </Link>
+              </dd>
+            </div>
+          ) : null}
+        </dl>
+
+        <ShareButton
+          url={`${origin}/characters/${character.id}`}
+          title={`${character.name} | SpinDestiny`}
+          text={`Meet ${character.name}, ${withArticle(`${character.rarity} ${character.alignment}`)} from SpinDestiny.`}
+        />
+      </div>
+
+      <p className="mt-6 max-w-[60ch] text-sm text-ink-faint">
+        Ranks are positions on the current season&apos;s leaderboards right now and can move as new
+        characters are completed. Score and rarity never change.
+      </p>
+
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <ButtonLink href="/spin">Create your own character</ButtonLink>
         <ButtonLink href="/leaderboards" variant="secondary">

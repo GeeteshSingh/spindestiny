@@ -11,6 +11,8 @@ for (const route of pageRoutes) {
     expect(response?.status()).toBe(200);
 
     await expect(page.locator("h1")).toHaveCount(1);
+    // Streamed routes (leaderboards, home featured) first show a loading fallback.
+    await expect(page.locator("main [role=status]", { hasText: /^Loading/ })).toHaveCount(0);
     const mainText = (await page.locator("main").innerText()).trim();
     expect(mainText.length).toBeGreaterThan(150);
 
@@ -20,9 +22,12 @@ for (const route of pageRoutes) {
 }
 
 test("unknown character id returns 404 page", async ({ page }) => {
-  const response = await page.goto("/characters/does-not-exist");
-  expect(response?.status()).toBe(404);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page doesn't exist");
+  // "demo" was the Phase 1 sample; it is not a public character id.
+  for (const id of ["does-not-exist", "demo", "000000000000"]) {
+    const response = await page.goto(`/characters/${id}`);
+    expect(response?.status(), id).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("This page doesn't exist");
+  }
 });
 
 test("unknown route returns 404 page", async ({ page }) => {
@@ -52,7 +57,7 @@ test("every internal link resolves", async ({ page, request }) => {
 });
 
 test("private pages are noindex", async ({ page }) => {
-  for (const route of ["/admin", "/account", "/characters/demo"]) {
+  for (const route of ["/admin", "/account"]) {
     await page.goto(route);
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   }

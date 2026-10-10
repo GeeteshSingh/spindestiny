@@ -56,6 +56,44 @@ function atOrBefore(p: LeaderboardPosition): Prisma.CharacterWhereInput {
   };
 }
 
+/** Whether a character is listed on `board` (current season, completed, visible, right side). */
+function onBoard(
+  board: Board,
+  c: { season: number; completedAt: Date | null; hiddenAt: Date | null; alignment: string }
+): boolean {
+  if (c.season !== CURRENT_SEASON || !c.completedAt || c.hiddenAt) return false;
+  if (board === "heroes") return c.alignment === "HERO";
+  if (board === "villains") return c.alignment === "VILLAIN";
+  return true;
+}
+
+/**
+ * A character's exact rank on `board` at query time, or null if it isn't listed there.
+ * Same eligibility and order as listLeaderboard, so it equals the listed rank. Cost grows
+ * with the rank (ADR-025).
+ */
+export async function leaderboardRank(
+  db: PrismaClient,
+  board: Board,
+  character: {
+    id: string;
+    score: number;
+    createdAt: Date;
+    season: number;
+    completedAt: Date | null;
+    hiddenAt: Date | null;
+    alignment: string;
+  }
+): Promise<number | null> {
+  if (!onBoard(board, character)) return null;
+  const position = {
+    score: character.score,
+    createdAtMs: character.createdAt.getTime(),
+    id: character.id,
+  };
+  return db.character.count({ where: { AND: [eligible(board), atOrBefore(position)] } });
+}
+
 export async function listLeaderboard(
   db: PrismaClient,
   input: { board: Board; cursor: LeaderboardPosition | null; limit: number }

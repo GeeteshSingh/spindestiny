@@ -10,7 +10,7 @@ export type CharacterCardData = {
   rarity: string;
   /** Server-assigned tier for styling; the text label is always shown. */
   rarityTier?: RarityTier;
-  /** null when the card isn't a scored, generated character (e.g. the sample). */
+  /** null when the card isn't a scored, generated character. */
   score: number | null;
   stats: { label: string; value: number }[];
   traits: { label: string; value: string }[];
@@ -20,12 +20,16 @@ export function CharacterCard({
   character,
   className,
   headingRef,
+  headingLevel = "h2",
 }: {
   character: CharacterCardData;
   className?: string;
   /** Lets a parent move focus to the name (e.g. when a character is completed). */
   headingRef?: Ref<HTMLHeadingElement>;
+  /** h1 when the card is the page's subject (the public character page). */
+  headingLevel?: "h1" | "h2";
 }) {
+  const Heading = headingLevel;
   const hero = character.alignment === "hero";
   return (
     <article
@@ -48,14 +52,14 @@ export function CharacterCard({
             <AlignmentBadge alignment={character.alignment} />
             <RarityBadge tier={character.rarityTier}>{character.rarity}</RarityBadge>
           </div>
-          <h2
+          <Heading
             id="character-name"
             ref={headingRef}
             tabIndex={headingRef ? -1 : undefined}
             className="mt-4 font-display text-4xl leading-tight font-bold text-ink sm:text-5xl"
           >
             {character.name}
-          </h2>
+          </Heading>
           <p className="mt-1 text-ink-muted">
             {character.score === null ? (
               "Not scored"

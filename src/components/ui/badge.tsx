@@ -26,7 +26,7 @@ export type RarityTier = "common" | "uncommon" | "rare" | "epic" | "legendary";
 
 /**
  * Rarity tones from the existing palette. The text label always carries the meaning;
- * colour only reinforces it. Gold is reserved for Epic and Legendary (and the sample).
+ * colour only reinforces it. Gold is reserved for Epic and Legendary.
  */
 const rarityTones: Record<RarityTier, string> = {
   common: "border-line-strong bg-surface-raised text-ink",

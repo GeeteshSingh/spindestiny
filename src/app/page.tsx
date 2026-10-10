@@ -1,5 +1,7 @@
 import { Crown, Skull } from "lucide-react";
 import Link from "next/link";
+import { Suspense } from "react";
+import { FeaturedCharacters, FeaturedSkeleton } from "@/components/leaderboard/featured-characters";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { DestinyWheel } from "@/components/ui/destiny-wheel";
@@ -110,17 +112,10 @@ export default function HomePage() {
           <h2 id="featured-title" className="font-display text-4xl font-bold text-ink sm:text-5xl">
             Featured characters
           </h2>
-          <div className="mt-8 grid gap-6 rounded-card border border-dashed border-line-strong p-6 sm:p-10 md:grid-cols-[1fr_auto] md:items-center">
-            <div>
-              <p className="text-xl font-bold text-ink">No characters have been created yet.</p>
-              <p className="mt-2 max-w-[56ch] text-ink-muted">
-                Featured characters come from real spins only. Once players start creating
-                characters, standouts will appear here. Nothing in this space will be made up.
-              </p>
-            </div>
-            <ButtonLink href="/characters/demo" variant="secondary">
-              View a sample card
-            </ButtonLink>
+          <div className="mt-8">
+            <Suspense fallback={<FeaturedSkeleton />}>
+              <FeaturedCharacters />
+            </Suspense>
           </div>
         </Container>
       </section>

@@ -17,6 +17,7 @@ import {
   showCharacter,
   type SpinState,
 } from "@/lib/client/spin-state";
+import { withArticle } from "@/lib/format";
 import { ShareButton } from "./share-button";
 import { useSpinSession } from "./use-spin-session";
 import { WheelCard, type WheelPresentation } from "./wheel-card";
@@ -174,7 +175,7 @@ export function SpinExperience({
                 <ShareButton
                   url={shareUrl}
                   title={`${state.character.name} | SpinDestiny`}
-                  text={`Meet ${state.character.name}, a ${state.character.rarity} ${state.character.alignment} from SpinDestiny.`}
+                  text={`Meet ${state.character.name}, ${withArticle(`${state.character.rarity} ${state.character.alignment}`)} from SpinDestiny.`}
                 />
               ) : null}
               <Button
