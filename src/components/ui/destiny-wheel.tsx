@@ -1,5 +1,6 @@
 import { wheels } from "@/config/wheels";
 import { cn } from "@/lib/cn";
+import { polarPoint, ringSegmentPath, roundCoord } from "@/lib/svg-geometry";
 import { wheelIcons } from "./wheel-icons";
 
 const SIZE = 400;
@@ -7,19 +8,7 @@ const C = SIZE / 2;
 const OUTER = 190;
 const INNER = 92;
 
-function polar(radius: number, angle: number) {
-  const rad = ((angle - 90) * Math.PI) / 180;
-  return { x: C + radius * Math.cos(rad), y: C + radius * Math.sin(rad) };
-}
-
-function segmentPath(start: number, end: number) {
-  const a = polar(OUTER, start);
-  const b = polar(OUTER, end);
-  const c = polar(INNER, end);
-  const d = polar(INNER, start);
-  const large = end - start > 180 ? 1 : 0;
-  return `M${a.x} ${a.y} A${OUTER} ${OUTER} 0 ${large} 1 ${b.x} ${b.y} L${c.x} ${c.y} A${INNER} ${INNER} 0 ${large} 0 ${d.x} ${d.y} Z`;
-}
+const polar = (radius: number, angle: number) => polarPoint(C, C, radius, angle);
 
 /**
  * Decorative wheel made of one segment per attribute wheel.
@@ -48,7 +37,7 @@ export function DestinyWheel({ className, drift = true }: { className?: string; 
           return (
             <g key={wheel.id}>
               <path
-                d={segmentPath(start + 0.8, start + step - 0.8)}
+                d={ringSegmentPath(C, C, OUTER, INNER, start + 0.8, start + step - 0.8)}
                 fill={isStat ? "#0e3a4a" : "#2d1f5c"}
                 stroke={isStat ? "#22d3ee" : "#a78bfa"}
                 strokeOpacity="0.55"
@@ -56,8 +45,8 @@ export function DestinyWheel({ className, drift = true }: { className?: string; 
               />
               {Icon ? (
                 <Icon
-                  x={mid.x - 14}
-                  y={mid.y - 14}
+                  x={roundCoord(mid.x - 14)}
+                  y={roundCoord(mid.y - 14)}
                   width={28}
                   height={28}
                   color={isStat ? "#22d3ee" : "#a78bfa"}
