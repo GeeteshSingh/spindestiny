@@ -3,12 +3,7 @@ import { Prisma, type Character, type GenerationSession, type PrismaClient } fro
 import { generateCharacter } from "@/lib/generation/generate";
 import type { RandomSource } from "@/lib/generation/random";
 import type { GameRules } from "@/lib/generation/rules-schema";
-import {
-  checkLimits,
-  recordHit,
-  type LimitDecision,
-  type LimitWindow,
-} from "@/lib/rate-limit/limiter";
+import { admit, type LimitDecision, type LimitWindow } from "@/lib/rate-limit/limiter";
 import type { RateLimitStore } from "@/lib/rate-limit/store";
 import type { ServerConfig } from "@/lib/server/config";
 import {
@@ -75,32 +70,21 @@ function view(deps: ServiceDeps, session: SessionWithCharacter): SessionView {
 }
 
 /**
+ * Atomic rate-limit admission (check and record in one store operation).
  * Rate limiting is an abuse brake, not a security boundary: if the store is
  * unavailable (e.g. Upstash outage), requests are allowed and the failure is logged.
  */
-async function guardedCheck(
-  deps: ServiceDeps,
-  bucket: string,
-  windows: LimitWindow[]
-): Promise<LimitDecision> {
-  try {
-    return await checkLimits(deps.rateLimitStore, bucket, windows, deps.now().getTime());
-  } catch (error) {
-    console.error("rate_limit_store_error", { message: (error as Error).message });
-    return { allowed: true };
-  }
-}
-
-async function guardedRecord(
+async function guardedAdmit(
   deps: ServiceDeps,
   bucket: string,
   windows: LimitWindow[],
   member: string
-) {
+): Promise<LimitDecision> {
   try {
-    await recordHit(deps.rateLimitStore, bucket, windows, member, deps.now().getTime());
+    return await admit(deps.rateLimitStore, bucket, windows, member, deps.now().getTime());
   } catch (error) {
     console.error("rate_limit_store_error", { message: (error as Error).message });
+    return { allowed: true };
   }
 }
 
@@ -179,7 +163,10 @@ export async function startSession(
 
   const bucket = `new-session:${hashIp(deps.config.hmacSecret, input.ip)}`;
   const windows = newSessionWindows(deps.config);
-  const decision = await guardedCheck(deps, bucket, windows);
+  // Admission records the idempotency key immediately (so concurrent requests can't
+  // overshoot). Retries with the same key are counted once; a creation that later fails
+  // with a database error still uses its slot until the window ends.
+  const decision = await guardedAdmit(deps, bucket, windows, keyHash);
   if (!decision.allowed)
     return { outcome: "rate_limited", retryAfterSeconds: decision.retryAfterSeconds };
 
@@ -217,7 +204,6 @@ export async function startSession(
         },
         include: { character: true },
       });
-      await guardedRecord(deps, bucket, windows, keyHash);
       return { outcome: "created", token, view: view(deps, session), expiresAt };
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== "P2002")
@@ -259,10 +245,9 @@ async function mutateRevealed(
 
   const bucket = `reveal:${found.id}`;
   const windows = [{ limit: deps.config.rateLimits.revealsPerMinute, windowMs: MINUTE_MS }];
-  const decision = await guardedCheck(deps, bucket, windows);
+  const decision = await guardedAdmit(deps, bucket, windows, randomUUID());
   if (!decision.allowed)
     return { outcome: "rate_limited", retryAfterSeconds: decision.retryAfterSeconds };
-  await guardedRecord(deps, bucket, windows, randomUUID());
 
   if (found.status === "EXPIRED") return { outcome: "expired" };
 

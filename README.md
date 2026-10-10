@@ -40,8 +40,10 @@ The schema and first migration exist (Phase 2). To create the tables in your loc
 
 ```bash
 npm run test:run                   # Unit tests (Vitest)
+docker compose --profile test up -d redis-test   # once: test-only Redis on 127.0.0.1:6380
 TEST_DATABASE_URL="postgresql://spindestiny:spindestiny_dev@localhost:5434/postgres" \
-  npm run test:integration         # Migration, constraints, indexes (creates/drops sd_test_* DBs)
+TEST_REDIS_URL="redis://localhost:6380" \
+  npm run test:integration         # DB, API and rate-limit tests (creates/drops sd_test_* DBs)
 npx playwright install chromium    # once per machine
 npm run build && npm run test:e2e  # E2E, responsive and axe checks against the production build
 ```

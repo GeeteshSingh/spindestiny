@@ -25,6 +25,17 @@ services:
       timeout: 5s
       retries: 10
 
+  # Test-only Redis for the rate-limit integration tests (atomic admission script).
+  # Not started by default: `docker compose --profile test up -d redis-test`.
+  # No persistence; holds nothing but throwaway test keys.
+  redis-test:
+    image: redis:7-alpine
+    container_name: spindestiny-redis-test
+    profiles: ["test"]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:${SPINDESTINY_REDIS_TEST_PORT:-6380}:6379"
+
 volumes:
   spindestiny_pgdata:
     name: spindestiny_pgdata

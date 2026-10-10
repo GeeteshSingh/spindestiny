@@ -273,6 +273,23 @@ describe("rate limits (configured small for tests, ADR-018)", () => {
     expect(await testDb.prisma.generationSession.count()).toBe(2);
   });
 
+  it("10 simultaneous new sessions from one IP create exactly the limit", async () => {
+    const results = await Promise.all(Array.from({ length: 10 }, () => start()));
+    expect(results.filter((r) => r.status === 201)).toHaveLength(2);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(8);
+    expect(
+      results.filter((r) => r.status === 429).every((r) => r.headers.get("retry-after") === "60")
+    ).toBe(true);
+    expect(await testDb.prisma.generationSession.count()).toBe(2);
+  });
+
+  it("simultaneous reveals in one session cannot exceed the per-session limit", async () => {
+    const { cookie } = await start();
+    const results = await Promise.all(Array.from({ length: 10 }, () => reveal(cookie, "strength")));
+    expect(results.filter((r) => r.status === 200)).toHaveLength(2);
+    expect(results.filter((r) => r.status === 429)).toHaveLength(8);
+  });
+
   it("resets after the window and enforces the hourly limit", async () => {
     await start();
     await start();

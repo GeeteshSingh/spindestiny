@@ -1,39 +1,35 @@
-import type { RateLimitStore } from "./store";
+import type { RateLimitStore, WindowSlot } from "./store";
 
 export type LimitWindow = { limit: number; windowMs: number };
 export type LimitDecision = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
-function windowFor(bucket: string, window: LimitWindow, nowMs: number) {
+/** `{bucket}` is a Redis hash tag, keeping all of a bucket's windows in one slot. */
+export function windowSlot(bucket: string, window: LimitWindow, nowMs: number): WindowSlot {
   const index = Math.floor(nowMs / window.windowMs);
-  return { key: `rl:${bucket}:${window.windowMs}:${index}`, endMs: (index + 1) * window.windowMs };
+  return {
+    key: `rl:{${bucket}}:${window.windowMs}:${index}`,
+    limit: window.limit,
+    expireAtMs: (index + 1) * window.windowMs,
+  };
 }
 
-/** Denies when any window is already at its limit; Retry-After is the longest wait. */
-export async function checkLimits(
-  store: RateLimitStore,
-  bucket: string,
-  windows: readonly LimitWindow[],
-  nowMs: number
-): Promise<LimitDecision> {
-  let retryAfterSeconds = 0;
-  for (const window of windows) {
-    const { key, endMs } = windowFor(bucket, window, nowMs);
-    if ((await store.count(key)) >= window.limit) {
-      retryAfterSeconds = Math.max(retryAfterSeconds, Math.ceil((endMs - nowMs) / 1000));
-    }
-  }
-  return retryAfterSeconds > 0 ? { allowed: false, retryAfterSeconds } : { allowed: true };
-}
-
-export async function recordHit(
+/**
+ * Checks and records in one atomic store operation, so concurrent requests cannot all
+ * pass a check before any of them is recorded. Denied attempts are not recorded.
+ * Retry-After is the longest wait among the windows that refused.
+ */
+export async function admit(
   store: RateLimitStore,
   bucket: string,
   windows: readonly LimitWindow[],
   member: string,
   nowMs: number
-): Promise<void> {
-  for (const window of windows) {
-    const { key, endMs } = windowFor(bucket, window, nowMs);
-    await store.add(key, member, endMs, nowMs);
-  }
+): Promise<LimitDecision> {
+  const slots = windows.map((w) => windowSlot(bucket, w, nowMs));
+  const { denied } = await store.admit(member, slots, nowMs);
+  if (denied.length === 0) return { allowed: true };
+  const retryAfterSeconds = Math.max(
+    ...denied.map((i) => Math.ceil((slots[i]!.expireAtMs - nowMs) / 1000))
+  );
+  return { allowed: false, retryAfterSeconds: Math.max(1, retryAfterSeconds) };
 }

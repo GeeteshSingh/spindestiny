@@ -1,28 +1,35 @@
-import type { RateLimitStore } from "./store";
+import type { RateLimitStore, WindowSlot } from "./store";
 
 const PRUNE_INTERVAL_MS = 10_000;
 
 /**
  * In-process store. Used in development and as the fallback when Upstash is not
- * configured. Limits are per server instance, so on multi-instance hosting they are
- * weaker than the Upstash store (documented in ADR-005/ADR-018).
+ * configured. Admission is atomic within one server process (no await between check
+ * and record). Limits are per instance, so on multi-instance hosting they are weaker
+ * than the Upstash store (ADR-005/ADR-018/ADR-023).
  */
 export class MemoryRateLimitStore implements RateLimitStore {
   private windows = new Map<string, { expireAtMs: number; members: Set<string> }>();
   private lastPruneMs = -Infinity;
 
-  async count(key: string): Promise<number> {
-    return this.windows.get(key)?.members.size ?? 0;
-  }
-
-  async add(key: string, member: string, expireAtMs: number, nowMs = Date.now()): Promise<void> {
+  async admit(member: string, slots: readonly WindowSlot[], nowMs: number) {
     this.prune(nowMs);
-    let entry = this.windows.get(key);
-    if (!entry) {
-      entry = { expireAtMs, members: new Set() };
-      this.windows.set(key, entry);
+    const denied: number[] = [];
+    slots.forEach((slot, i) => {
+      const members = this.windows.get(slot.key)?.members;
+      if (!members?.has(member) && (members?.size ?? 0) >= slot.limit) denied.push(i);
+    });
+    if (denied.length === 0) {
+      for (const slot of slots) {
+        let entry = this.windows.get(slot.key);
+        if (!entry) {
+          entry = { expireAtMs: slot.expireAtMs, members: new Set() };
+          this.windows.set(slot.key, entry);
+        }
+        entry.members.add(member);
+      }
     }
-    entry.members.add(member);
+    return { denied };
   }
 
   size(): number {

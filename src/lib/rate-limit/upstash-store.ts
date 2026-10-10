@@ -1,4 +1,27 @@
-import type { RateLimitStore } from "./store";
+import type { RateLimitStore, WindowSlot } from "./store";
+
+/**
+ * Atomic admission, run by Redis as one script (scripts execute without interleaving).
+ * KEYS[i]: window set; ARGV[1]: member; ARGV[2i]: limit i; ARGV[2i+1]: expire-at ms.
+ * Returns the 1-based indexes of windows that refused; adds the member only if none did.
+ */
+export const ADMIT_SCRIPT = `
+local member = ARGV[1]
+local denied = {}
+for i = 1, #KEYS do
+  local limit = tonumber(ARGV[2 * i])
+  if redis.call('SISMEMBER', KEYS[i], member) == 0 and redis.call('SCARD', KEYS[i]) >= limit then
+    table.insert(denied, i)
+  end
+end
+if #denied == 0 then
+  for i = 1, #KEYS do
+    redis.call('SADD', KEYS[i], member)
+    redis.call('PEXPIREAT', KEYS[i], ARGV[2 * i + 1])
+  end
+end
+return denied
+`.trim();
 
 /** Upstash Redis over its REST pipeline API. No SDK dependency. */
 export class UpstashRateLimitStore implements RateLimitStore {
@@ -8,16 +31,13 @@ export class UpstashRateLimitStore implements RateLimitStore {
     private readonly fetchImpl: typeof fetch = fetch
   ) {}
 
-  async count(key: string): Promise<number> {
-    const [scard] = await this.pipeline([["SCARD", key]]);
-    return Number(scard ?? 0);
-  }
-
-  async add(key: string, member: string, expireAtMs: number): Promise<void> {
-    await this.pipeline([
-      ["SADD", key, member],
-      ["PEXPIREAT", key, String(expireAtMs)],
+  async admit(member: string, slots: readonly WindowSlot[]) {
+    const args = slots.flatMap((s) => [String(s.limit), String(s.expireAtMs)]);
+    const [result] = await this.pipeline([
+      ["EVAL", ADMIT_SCRIPT, String(slots.length), ...slots.map((s) => s.key), member, ...args],
     ]);
+    const denied = Array.isArray(result) ? result.map((i) => Number(i) - 1) : [];
+    return { denied };
   }
 
   private async pipeline(commands: string[][]): Promise<unknown[]> {

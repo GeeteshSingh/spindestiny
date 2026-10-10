@@ -49,5 +49,5 @@ Do not write these columns through a raw `pg` client from a server whose process
 
 - **Secret:** `APP_HMAC_SECRET` (≥ 32 chars) is required in production; the API returns 500 and logs `api_config_error` without it. Rotating it invalidates every session cookie: unfinished sessions can no longer be resumed (completed characters are unaffected).
 - **Retention job:** `npm run db:cleanup` marks sessions past 7 days as expired and deletes expired, unfinished sessions (with their characters) 30 days after expiry. Prints `{"event":"session_cleanup","expired":N,"deleted":N}`. Run daily once deployed (scheduling: Phase 11). Never deletes completed characters.
-- **Rate limits:** tune with `RATE_LIMIT_*` variables (ADR-018). Watch for `rate_limit_store_error` in logs (Upstash failures; requests are allowed while it fails).
+- **Rate limits:** tune with `RATE_LIMIT_*` variables (ADR-018). Watch for `rate_limit_store_error` in logs (Upstash failures; requests are allowed while it fails). Admission uses a Lua `EVAL` on Upstash: confirm scripting works on the provisioned database before launch (it has only been verified against Redis 7 in tests).
 - **Logs:** API errors log `api_error` with the route and message only — never tokens, cookies, idempotency keys or IPs.
