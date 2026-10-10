@@ -58,12 +58,15 @@ test("leaderboard tabs mark the current view", async ({ page }) => {
   );
 });
 
-test("spin controls are disabled and explain why", async ({ page }) => {
+test("spin controls stay disabled until a session is started", async ({ page }) => {
+  // Replaces the Phase 1 "spinning isn't open yet" check: spinning now works, so the
+  // stronger assertion is that wheels can't be used before a server session exists.
   await page.goto("/spin");
   const buttons = page.getByRole("button", { name: /^Spin / });
   await expect(buttons).toHaveCount(11);
   for (const b of await buttons.all()) await expect(b).toBeDisabled();
-  await expect(page.getByText("Spinning isn't open yet")).toBeVisible();
+  await page.getByRole("button", { name: "Start a new character" }).click();
+  for (const b of await buttons.all()) await expect(b).toBeEnabled();
 });
 
 test.describe("reduced motion", () => {

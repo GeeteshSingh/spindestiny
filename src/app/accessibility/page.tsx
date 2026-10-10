@@ -41,8 +41,10 @@ export default function AccessibilityPage() {
 
       <h2>Known limitations</h2>
       <p>
-        The wheel-spinning experience isn&apos;t built yet. It will be tested with keyboard and
-        screen readers before launch, including a way to get results without watching the animation.
+        The wheels can be spun with a keyboard, each result is announced to screen readers, and
+        &ldquo;Reveal all remaining&rdquo; shows every result at once. With reduced motion turned
+        on, results appear without the spinning animation. This has been checked with automated
+        browser tests, including a keyboard-only run, but not yet with a full screen-reader review.
       </p>
 
       <h2>Reporting a barrier</h2>

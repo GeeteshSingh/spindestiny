@@ -15,7 +15,7 @@
 | Contact form content                  | User-submitted                                                    | Support                                   | Email relay; not persisted to DB                                                                     | Operator email retention                                                         |
 | Admin email                           | Env var / seed                                                    | Authentication                            | DB (`AdminUser`, bcrypt hash)                                                                        | Until account deleted                                                            |
 
-**Phase 3 note:** the session cookie is set only by `POST /api/sessions`. No page calls the API yet, so ordinary browsing still sets no cookies (the Phase 1 e2e test checks this). The cookie policy and privacy pages must be updated to describe `sd_session` before the spin UI calls the API (Phase 4 gate).
+**Phase 4:** the session cookie is set when a visitor presses "Start a new character" on `/spin` (via `POST /api/sessions`). Browsing without starting a character sets no cookies (checked by the e2e suite). The cookie policy and privacy pages describe `sd_session`, its purpose, protections and 7-day lifetime, and the retention of unfinished and completed characters.
 
 ## Data NOT collected in MVP
 

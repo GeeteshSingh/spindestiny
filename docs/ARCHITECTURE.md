@@ -31,6 +31,16 @@ Route files under `src/app/api/` are thin; behaviour lives in testable modules w
 
 Endpoints: `docs/API.md`. Decisions: ADR-023.
 
+## Spin experience (Phase 4)
+
+- `src/app/spin/page.tsx` (server): builds public wheel labels (`src/components/spin/presentation.ts`) and checks for the session cookie's presence.
+- `src/components/spin/spin-experience.tsx` (client): layout, start/reveal-all actions, completed card, live region, focus management.
+- `src/components/spin/use-spin-session.ts`: talks to the API, holds the in-memory idempotency key, de-duplicates calls.
+- `src/components/spin/wheel-card.tsx`, `reel.tsx`, `share-button.tsx`: per-wheel states, reveal animation, sharing.
+- `src/lib/client/`: API client, reducer, reel frames, share logic, card mapping (all unit-tested).
+
+Decisions: ADR-024.
+
 ## Frontend structure (Phase 1)
 
 - `src/app/globals.css`: design tokens (`@theme`) and the `prose-destiny` utility for long-form pages.

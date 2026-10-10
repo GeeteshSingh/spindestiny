@@ -1,5 +1,6 @@
+import type { Ref } from "react";
 import { cn } from "@/lib/cn";
-import { AlignmentBadge, RarityBadge, type Alignment } from "../ui/badge";
+import { AlignmentBadge, RarityBadge, type Alignment, type RarityTier } from "../ui/badge";
 import { CharacterCrest } from "./character-crest";
 import { StatBar } from "./stat-bar";
 
@@ -7,6 +8,8 @@ export type CharacterCardData = {
   name: string;
   alignment: Alignment;
   rarity: string;
+  /** Server-assigned tier for styling; the text label is always shown. */
+  rarityTier?: RarityTier;
   /** null when the card isn't a scored, generated character (e.g. the sample). */
   score: number | null;
   stats: { label: string; value: number }[];
@@ -16,9 +19,12 @@ export type CharacterCardData = {
 export function CharacterCard({
   character,
   className,
+  headingRef,
 }: {
   character: CharacterCardData;
   className?: string;
+  /** Lets a parent move focus to the name (e.g. when a character is completed). */
+  headingRef?: Ref<HTMLHeadingElement>;
 }) {
   const hero = character.alignment === "hero";
   return (
@@ -40,10 +46,12 @@ export function CharacterCard({
         <div className="p-6 sm:p-8">
           <div className="flex flex-wrap gap-2">
             <AlignmentBadge alignment={character.alignment} />
-            <RarityBadge>{character.rarity}</RarityBadge>
+            <RarityBadge tier={character.rarityTier}>{character.rarity}</RarityBadge>
           </div>
           <h2
             id="character-name"
+            ref={headingRef}
+            tabIndex={headingRef ? -1 : undefined}
             className="mt-4 font-display text-4xl leading-tight font-bold text-ink sm:text-5xl"
           >
             {character.name}

@@ -6,7 +6,7 @@ type Variant = "primary" | "secondary" | "ghost";
 type Size = "md" | "lg";
 
 const base =
-  "inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-bold transition-[background-color,border-color,color,transform] duration-200 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-raised disabled:text-ink-faint disabled:shadow-none motion-safe:disabled:active:scale-100";
+  "inline-flex max-w-full items-center justify-center gap-2 rounded-control text-center font-bold transition-[background-color,border-color,color,transform] duration-200 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:border-line disabled:bg-surface-raised disabled:text-ink-faint disabled:shadow-none aria-disabled:cursor-not-allowed aria-disabled:border-line aria-disabled:bg-surface-raised aria-disabled:text-ink-faint aria-disabled:shadow-none motion-safe:disabled:active:scale-100";
 
 const variants: Record<Variant, string> = {
   primary:

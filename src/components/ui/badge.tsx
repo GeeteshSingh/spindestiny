@@ -22,9 +22,28 @@ export function AlignmentBadge({ alignment }: { alignment: Alignment }) {
   );
 }
 
-export function RarityBadge({ children }: { children: ReactNode }) {
+export type RarityTier = "common" | "uncommon" | "rare" | "epic" | "legendary";
+
+/**
+ * Rarity tones from the existing palette. The text label always carries the meaning;
+ * colour only reinforces it. Gold is reserved for Epic and Legendary (and the sample).
+ */
+const rarityTones: Record<RarityTier, string> = {
+  common: "border-line-strong bg-surface-raised text-ink",
+  uncommon: "border-hero/50 bg-hero-soft text-hero",
+  rare: "border-villain/50 bg-villain-soft text-villain",
+  epic: "border-gold/50 bg-gold-soft text-gold",
+  legendary: "border-gold bg-gold-soft text-gold ring-1 ring-gold/40",
+};
+
+export function RarityBadge({ children, tier }: { children: ReactNode; tier?: RarityTier }) {
   return (
-    <span className="inline-flex items-center rounded-full border border-gold/50 bg-gold-soft px-3 py-1 text-sm font-bold text-gold">
+    <span
+      className={cn(
+        "inline-flex items-center rounded-full border px-3 py-1 text-sm font-bold",
+        tier ? rarityTones[tier] : "border-gold/50 bg-gold-soft text-gold"
+      )}
+    >
       {children}
     </span>
   );

@@ -90,6 +90,10 @@ Order (ADR-016/021): `score DESC, createdAt ASC, id ASC`. Only completed, visibl
 characters of the current season. Ranks are exact positions at query time; characters
 completed between page requests can shift later ranks.
 
+## Client usage (Phase 4)
+
+The `/spin` page uses these endpoints through `src/lib/client/spin-api.ts` (ADR-024): one `crypto.randomUUID()` key per new session, kept in memory and reused on retries; automatic retries only for network errors, timeouts and 5xx; no lookup of the current session when the request had no `sd_session` cookie.
+
 ## GET /api/characters/{id}
 
 `200 { character }` for a completed, visible character; `404` otherwise (including

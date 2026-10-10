@@ -21,7 +21,7 @@
     "db:seed": "tsx prisma/seed.ts",
     "db:studio": "prisma studio --config prisma/config.ts",
     "db:reset": "prisma migrate reset --config prisma/config.ts",
-    "test:e2e": "playwright test",
+    "test:e2e": "node scripts/run-e2e.mjs",
     "db:up": "bash scripts/db-up.sh",
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "db:cleanup": "tsx scripts/cleanup-sessions.ts"
@@ -41,6 +41,9 @@
     "@eslint/eslintrc": "^3",
     "@playwright/test": "^1.64.0",
     "@tailwindcss/postcss": "^4",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.5",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",

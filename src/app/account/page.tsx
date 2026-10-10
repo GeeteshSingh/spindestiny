@@ -18,9 +18,9 @@ export default function AccountPage() {
       </Notice>
       <h2>Privacy controls</h2>
       <p>
-        The site doesn&apos;t currently store anything about you, so there are no settings to
-        change. When the generator launches, this page will let you review your privacy choices and
-        find out how to have your characters removed. Until then, see the{" "}
+        There are no settings to change yet. The only thing stored in your browser is the{" "}
+        <Link href="/cookie-policy">session cookie</Link> that lets you resume an unfinished
+        character. What we keep about the characters you create is described in the{" "}
         <Link href="/privacy-policy">privacy policy</Link>.
       </p>
     </DocumentPage>

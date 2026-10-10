@@ -320,3 +320,22 @@ Values are read from server configuration with these defaults, validated at star
 - **Expiry** is applied lazily on access (status becomes `EXPIRED` at `expiresAt`) and by the cleanup job (`npm run db:cleanup`), which also deletes expired, unfinished sessions 30 days after expiry. Scheduling the job belongs to deployment (Phase 11).
 - **Leaderboard ranks** are computed with an index-backed `count` of rows ahead of the cursor. Cost grows with page depth; acceptable for MVP, revisit with real traffic.
 - **Client IP** for rate limiting comes from `x-real-ip` / first `x-forwarded-for` entry. Trustworthy on Vercel; on other hosts clients can spoof it, which only spreads one abuser across buckets.
+
+---
+
+## ADR-024: Spin experience client (Phase 4)
+
+**Date:** 2026-10-11
+**Status:** Accepted (implementation choices within the approved Phase 4 scope)
+
+**Decisions:**
+
+- **Uses the Phase 3 API unchanged** (`docs/API.md`); no new endpoints, schema changes or client-side generation. `src/lib/client/spin-api.ts` retries only network errors, timeouts and 5xx (bounded, with backoff) because every endpoint it calls is idempotent on the server; 4xx, 410 and 429 are never retried automatically.
+- **Idempotency key:** created with `crypto.randomUUID()` when a start is first attempted, held in a React ref only, reused for every retry of that start, discarded after success. Never stored, logged or put in a URL. If `randomUUID` is unavailable (insecure context), the start fails with a clear message.
+- **State:** a pure reducer (`src/lib/client/spin-state.ts`). Wheel states `idle → pending → spinning → revealed`, plus `failed`. Results are displayed only in `revealed`; merges are monotonic so out-of-order responses never hide a revealed wheel; the card appears only when the server reports `completed` with a character and every wheel has finished revealing. Score and rarity are copied from the server, never recalculated.
+- **De-duplication:** the reducer's status guard plus a synchronous in-flight set (covers two calls in the same tick before React re-renders).
+- **Animation:** CSS keyframes only (no animation library). The reel mounts only after the server's response and its last frame is the server's value; frames are a deterministic function of that value. `animationend`/`animationcancel` or a bounded fallback timer (duration + 500 ms) finishes it, so a wheel can't stay stuck. With `prefers-reduced-motion: reduce` the reel never mounts and results appear directly (a CSS guard backs this up).
+- **No 404 on first visit:** the `/spin` server component checks only whether an `sd_session` cookie is present (its value stays HttpOnly) and the client skips `GET /api/sessions/current` when there is none. A stale cookie (expired or unknown) still produces one 410/404, by design.
+- **Sharing:** canonical URL `/characters/{id}` on `NEXT_PUBLIC_SITE_URL` (falling back to the page origin); native share, then clipboard, then a manual-copy field; a dismissed share sheet is not reported as an error. **Dependency:** the public character page that renders these links is Phase 5 scope; until it ships, shared links return 404.
+- **Accessibility:** wheel buttons stay in the tab order (`aria-disabled` rather than `disabled` once a session exists) so focus is never lost; `aria-busy` while spinning; a polite live region announces spins, results and completion; focus moves to the first wheel after starting and to the character name on completion.
+- **Test-only dependencies:** `@testing-library/react`, `@testing-library/dom`, `@testing-library/jest-dom` (dev only; not in the production bundle).

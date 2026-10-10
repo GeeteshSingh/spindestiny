@@ -52,6 +52,8 @@
 - [ ] `DATABASE_URL` set to production managed PostgreSQL
 - [ ] `NEXTAUTH_SECRET` set to strong random value (≥ 32 bytes)
 - [ ] `NEXTAUTH_URL` set to production domain
+- [ ] `NEXT_PUBLIC_SITE_URL` set to the production origin (share links use it; a leftover `localhost` value would produce broken links)
+- [ ] `APP_HMAC_SECRET` set (≥ 32 chars); the API refuses to run without it
 - [ ] HTTPS enforced
 - [ ] Domain and DNS configured
 - [ ] Admin account seeded with secure password

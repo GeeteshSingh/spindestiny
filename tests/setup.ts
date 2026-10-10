@@ -1,3 +1,6 @@
+// DOM matchers (toBeDisabled, toHaveTextContent, ...) for component tests.
+import "@testing-library/jest-dom/vitest";
+
 // Global test setup for Vitest
 // Add any global test utilities, mocks, or setup here
 

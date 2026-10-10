@@ -52,15 +52,20 @@ Evidence: `docs/TEST_REPORT.md`, Phase 3. Awaiting owner approval.
 
 ## Phase 4 — Wheel UI and animations
 
-- [ ] Animation resolves to server-committed result
-- [ ] Double-click does not create two characters
-- [ ] Reduced-motion: no spinning animation fires
-- [ ] Character card consistent after refresh
-- [ ] Full flow completable by keyboard only
-- [ ] Cookie policy and privacy pages describe the `sd_session` cookie before the UI calls the API
-- [ ] Client generates the Idempotency-Key with `crypto.randomUUID()` per new session and keeps it in memory only (docs/API.md)
+- [x] Animation resolves to server-committed result
+- [x] Double-click does not create two characters
+- [x] Reduced-motion: no spinning animation fires
+- [x] Character card consistent after refresh
+- [x] Full flow completable by keyboard only
+- [x] Cookie policy and privacy pages describe the `sd_session` cookie before the UI calls the API
+- [x] Client generates the Idempotency-Key with `crypto.randomUUID()` per new session and keeps it in memory only (docs/API.md)
+
+Evidence: `docs/TEST_REPORT.md`, Phase 4. Not verified: shared links resolve (needs the Phase 5 character page). Awaiting owner approval.
 
 ## Phase 5 — Leaderboards and sharing
+
+- [ ] Loading states (`loading.tsx`) added for the data-fetching routes (leaderboards, character pages). The root-level `loading.tsx` was removed in Phase 4: it wrapped every static page in a Suspense boundary, so prerendered pages briefly showed "Loading page" before their content (root cause of the intermittent Phase 1 e2e failure)
+- [ ] `/characters/[id]` renders completed, visible characters from the database (Phase 4 share links already point there and return 404 until this ships)
 
 - [ ] Leaderboard query uses DB index (EXPLAIN ANALYZE verified)
 - [ ] OG preview correct on character pages

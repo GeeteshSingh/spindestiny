@@ -41,10 +41,20 @@
 
   --animate-wheel-drift: wheel-drift 180s linear infinite;
   --animate-rise: rise 700ms var(--ease-out-quint) both;
+  /* Reveal reel: rolls to --reel-offset, landing on the server's result. */
+  --animate-reel: reel-roll 1200ms var(--ease-out-quint) forwards;
 
   @keyframes wheel-drift {
     to {
       transform: rotate(360deg);
+    }
+  }
+  @keyframes reel-roll {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(var(--reel-offset));
     }
   }
   @keyframes rise {
@@ -137,5 +147,13 @@ body {
     color: var(--color-hero);
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+}
+
+/* Belt and braces: the spin UI already skips the reel when reduced motion is requested. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-reel {
+    animation: none;
+    transform: translateY(var(--reel-offset));
   }
 }

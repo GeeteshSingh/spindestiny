@@ -78,9 +78,10 @@ export default function HowItWorksPage() {
 
       <h2>What&apos;s available today</h2>
       <p>
-        SpinDestiny is still being built. The pages and layout are in place, but spinning, character
-        pages and leaderboards aren&apos;t connected yet. Those pages say so clearly rather than
-        showing made-up results.
+        SpinDestiny is still being built. You can create characters today: spinning, resuming an
+        unfinished character and sharing a finished one all work. Public character pages and the
+        leaderboard pages are next; until they launch, those pages say so rather than showing
+        made-up results.
       </p>
     </DocumentPage>
   );
