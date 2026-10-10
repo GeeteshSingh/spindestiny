@@ -1,4 +1,5 @@
 import type { Character } from "@prisma/client";
+import { fromDbAlignment, fromDbPath, type AntiheroPathId } from "./alignment";
 import type {
   AlignmentId,
   GameRules,
@@ -15,6 +16,8 @@ export type PublicCharacter = {
   id: string;
   name: string;
   alignment: AlignmentId;
+  /** The player's choice, for Antiheroes only (ADR-026); null otherwise. */
+  antiheroPath: AntiheroPathId | null;
   rarity: RarityId;
   score: number;
   statTotal: number;
@@ -62,7 +65,8 @@ export function toPublicCharacter(rules: GameRules, character: Character): Publi
   return {
     id: character.id,
     name: character.name,
-    alignment: character.alignment === "HERO" ? "hero" : "villain",
+    alignment: fromDbAlignment(character.alignment),
+    antiheroPath: fromDbPath(character.antiheroPath),
     rarity: character.rarity.toLowerCase() as RarityId,
     score: character.score,
     statTotal: character.statTotal,

@@ -53,3 +53,10 @@ next-env.d.ts
 /playwright-report/
 /blob-report/
 /playwright/.cache/
+
+# rendered reels (local video store, Phase 12)
+/.reels/
+
+# Owner's private files: never commit
+/reference.mp4
+/domain-certificate-spindestiny.qd.je.pdf

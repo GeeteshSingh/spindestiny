@@ -5,14 +5,21 @@ import {
   traitOptionId,
   type PublicCharacter,
 } from "@/lib/characters/public-view";
-import type { GameRules, StatId, TierId, TraitWheelId } from "@/lib/generation/rules-schema";
+import { fromDbAlignment } from "@/lib/characters/alignment";
+import type {
+  AlignmentId,
+  GameRules,
+  StatId,
+  TierId,
+  TraitWheelId,
+} from "@/lib/generation/rules-schema";
 import { wheels as wheelLabels } from "@/config/wheels";
 
 export type WheelId = "alignment" | StatId | TraitWheelId;
 export type WheelKind = "alignment" | "stat" | "trait";
 
 export type WheelResult =
-  | { wheel: "alignment"; kind: "alignment"; alignment: "hero" | "villain" }
+  | { wheel: "alignment"; kind: "alignment"; alignment: AlignmentId }
   | { wheel: StatId; kind: "stat"; value: number; band: string }
   | { wheel: TraitWheelId; kind: "trait"; optionId: string; label: string; tier: TierId };
 
@@ -30,13 +37,35 @@ export type SessionView = {
     revealed: boolean;
     result?: WheelResult;
   }[];
-  /** Only present once every wheel has been revealed. */
+  /**
+   * "antihero_path" once every wheel is revealed and the alignment is Antihero but no
+   * path has been chosen yet; the character completes only after that choice (ADR-026).
+   */
+  pendingChoice: "antihero_path" | null;
+  /** Only present once the character is completed. */
   character?: PublicCharacter;
 };
 
 /** Canonical wheel order: alignment, the six stats, the four trait wheels. */
 export function allWheelIds(rules: GameRules): WheelId[] {
   return ["alignment", ...rules.stats, ...rules.traitWheels.map((w) => w.id)];
+}
+
+/**
+ * Reveal order (ADR-026): the six stats, the four trait wheels, then alignment last.
+ * Enforced by the server for rules v2 sessions; the client always follows it.
+ */
+export function revealOrder(rules: GameRules): WheelId[] {
+  return [...rules.stats, ...rules.traitWheels.map((w) => w.id), "alignment"];
+}
+
+/** Every wheel revealed, Antihero, no path yet: completion waits for the player's choice. */
+export function awaitingChoice(rules: GameRules, revealed: string[], character: Character) {
+  return (
+    character.alignment === "ANTIHERO" &&
+    character.antiheroPath === null &&
+    allWheelIds(rules).every((id) => revealed.includes(id))
+  );
 }
 
 function kindOf(rules: GameRules, wheel: WheelId): WheelKind {
@@ -52,7 +81,7 @@ export function wheelResult(rules: GameRules, character: Character, wheel: Wheel
     return {
       wheel: "alignment",
       kind,
-      alignment: character.alignment === "HERO" ? "hero" : "villain",
+      alignment: fromDbAlignment(character.alignment),
     };
   }
   if (kind === "stat") {
@@ -92,6 +121,8 @@ export function toSessionView(
       revealed: revealed.has(id),
       ...(revealed.has(id) ? { result: wheelResult(rules, character, id) } : {}),
     })),
+    pendingChoice:
+      !completed && awaitingChoice(rules, session.revealed, character) ? "antihero_path" : null,
     ...(completed ? { character: toPublicCharacter(rules, character) } : {}),
   };
 }

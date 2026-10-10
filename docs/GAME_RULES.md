@@ -1,4 +1,4 @@
-# SpinDestiny — Game Rules, Version 1
+# SpinDestiny — Game Rules, Versions 1 and 2
 
 > **Status:** Approved by the project owner on 2026-10-10. Engine implemented in Phase 2
 > (`src/lib/generation/`); not yet reachable by players (API and UI come in Phases 3–4).
@@ -17,19 +17,19 @@ rarity bonuses feed into rarity through the score.
 
 ## The wheels
 
-| Wheel             | Kind  | Result                                                                   |
-| ----------------- | ----- | ------------------------------------------------------------------------ |
-| Alignment         | trait | Hero or Villain, 50% each. Decides the hero or villain leaderboard only. |
-| Strength          | stat  | Integer 1–100                                                            |
-| Speed             | stat  | Integer 1–100                                                            |
-| Intelligence      | stat  | Integer 1–100                                                            |
-| Durability        | stat  | Integer 1–100                                                            |
-| Stamina           | stat  | Integer 1–100                                                            |
-| Luck              | stat  | Integer 1–100                                                            |
-| Primary power     | trait | One of 12 options in four tiers                                          |
-| Secondary ability | trait | One of 12 options in four tiers                                          |
-| Weapon            | trait | One of 12 options in four tiers                                          |
-| Companion         | trait | One of 12 options in four tiers                                          |
+| Wheel             | Kind  | Result                                                                                                   |
+| ----------------- | ----- | -------------------------------------------------------------------------------------------------------- |
+| Alignment         | trait | v1: Hero or Villain, 50% each. v2: Hero 40%, Villain 40%, Antihero 20% (see below). Never affects score. |
+| Strength          | stat  | Integer 1–100                                                                                            |
+| Speed             | stat  | Integer 1–100                                                                                            |
+| Intelligence      | stat  | Integer 1–100                                                                                            |
+| Durability        | stat  | Integer 1–100                                                                                            |
+| Stamina           | stat  | Integer 1–100                                                                                            |
+| Luck              | stat  | Integer 1–100                                                                                            |
+| Primary power     | trait | One of 12 options in four tiers                                                                          |
+| Secondary ability | trait | One of 12 options in four tiers                                                                          |
+| Weapon            | trait | One of 12 options in four tiers                                                                          |
+| Companion         | trait | One of 12 options in four tiers                                                                          |
 
 Not wheels:
 
@@ -174,6 +174,32 @@ position is still fixed and reproducible.
 - Within a band, the value is `randomInt(min, max + 1)`.
 - The generator takes the random source as a parameter, so tests can inject a seeded
   source. Seeded sources are never used in production.
+
+## Rules version 2 (approved 2026-10-10, ADR-026)
+
+Version 2 is used for every session started after it was deployed. It is identical to
+version 1 except the **alignment** wheel:
+
+| Alignment | Weight (of 10,000) | Probability |
+| --------- | ------------------ | ----------- |
+| Hero      | 4,000              | 40%         |
+| Villain   | 4,000              | 40%         |
+| Antihero  | 2,000              | 20%         |
+
+- Stat bands, trait pools, tiers, bonuses, the score formula and rarity thresholds are
+  unchanged (copied from version 1 in code), so the score and rarity distributions are
+  identical. Alignment still never affects the score.
+- **Reveal order:** the six stats, the four trait wheels, then alignment last.
+- **Antihero:** after the alignment is revealed, the player chooses **Save Mankind** or
+  **Destroy Mankind**. The choice is permanent, completes the character, and never
+  changes stats, score, rarity or rank. An Antihero that never chooses stays unfinished
+  and is never published.
+- **Leaderboards:** Antiheroes appear on the all-characters board only.
+- **Season:** version 2 stays in **season 1**. This is an explicit, owner-approved
+  exception (2026-10-10, Option A) to the clause below, because the change affects only
+  the alignment odds, not scoring or the all-characters ranking.
+- Version 1 characters and sessions are unchanged: they keep `rulesVersion` 1, their
+  hash, their results and their ranks; sessions started under version 1 finish under it.
 
 ## Changing the rules
 

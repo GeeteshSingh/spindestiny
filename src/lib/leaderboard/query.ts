@@ -1,4 +1,6 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { fromDbAlignment } from "@/lib/characters/alignment";
+import type { AlignmentId } from "@/lib/generation/rules-schema";
 import type { LeaderboardPosition } from "./cursor";
 
 export const CURRENT_SEASON = 1;
@@ -8,7 +10,7 @@ export type LeaderboardEntry = {
   rank: number;
   id: string;
   name: string;
-  alignment: "hero" | "villain";
+  alignment: AlignmentId;
   rarity: string;
   score: number;
   createdAt: string;
@@ -116,7 +118,7 @@ export async function listLeaderboard(
       rank: firstRank + i,
       id: row.id,
       name: row.name,
-      alignment: row.alignment === "HERO" ? "hero" : "villain",
+      alignment: fromDbAlignment(row.alignment),
       rarity: row.rarity.toLowerCase(),
       score: row.score,
       createdAt: row.createdAt.toISOString(),

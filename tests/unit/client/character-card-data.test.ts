@@ -7,6 +7,7 @@ const character: PublicCharacter = {
   id: "0a1b2c3d4e5f",
   name: "Captain Ashveil the Unbending",
   alignment: "hero",
+  antiheroPath: null,
   rarity: "uncommon",
   score: 338,
   statTotal: 324,

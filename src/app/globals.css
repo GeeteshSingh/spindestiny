@@ -41,9 +41,42 @@
 
   --animate-wheel-drift: wheel-drift 180s linear infinite;
   --animate-rise: rise 700ms var(--ease-out-quint) both;
-  /* Reveal reel: rolls to --reel-offset, landing on the server's result. */
-  --animate-reel: reel-roll 1200ms var(--ease-out-quint) forwards;
+  /* Reveal reel: rolls to --reel-offset, landing on the server's result. Duration and
+     easing come from the component (audio.SPIN_EASING) so the ticks land on the frames. */
+  --animate-reel: reel-roll var(--reel-duration, 2600ms) var(--spin-easing, ease-out) forwards;
 
+  /* Roulette wheel: spins and decelerates with the reel (same duration and easing). */
+  --animate-roulette: roulette-spin var(--roulette-duration, 2600ms) var(--spin-easing, ease-out)
+    forwards;
+  /* A result appearing: a small pop; the final reveal a bigger one. */
+  --animate-reveal-pop: reveal-pop 380ms var(--ease-out-quint) both;
+  --animate-reveal-final: reveal-final 900ms var(--ease-out-quint) both;
+
+  @keyframes reveal-pop {
+    from {
+      opacity: 0;
+      transform: scale(0.85);
+    }
+  }
+  @keyframes reveal-final {
+    0% {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+    60% {
+      opacity: 1;
+      transform: scale(1.12);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+
+  @keyframes roulette-spin {
+    to {
+      transform: rotate(1440deg);
+    }
+  }
   @keyframes wheel-drift {
     to {
       transform: rotate(360deg);

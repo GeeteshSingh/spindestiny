@@ -97,24 +97,14 @@ test.describe("shared character page (full journey)", () => {
 
     // 1–3: start, reveal all 11 wheels one by one, check the completed card.
     await page.goto("/spin");
-    await page.getByRole("button", { name: "Start a new character" }).click();
-    for (const name of [
-      "alignment",
-      "strength",
-      "speed",
-      "intelligence",
-      "durability",
-      "stamina",
-      "luck",
-      "primary power",
-      "secondary ability",
-      "weapon",
-      "companion",
-    ]) {
-      await page.getByRole("button", { name: `Spin ${name}` }).click();
-    }
+    // One click runs all 11 reveals (Phase 4 Amendment A); answer an Antihero choice.
+    await page.getByRole("button", { name: "Spin Your Destiny" }).click();
     const completed = page.getByTestId("completed-character");
-    await expect(completed).toBeVisible({ timeout: 20_000 });
+    const choice = page.getByTestId("antihero-choice");
+    await expect(completed.or(choice)).toBeVisible({ timeout: 90_000 });
+    if (await choice.isVisible())
+      await choice.getByRole("button", { name: "Save Mankind" }).click();
+    await expect(completed).toBeVisible();
     const db = await committedCharacter(context);
     expect(db.completedAt).not.toBeNull();
     await expect(completed.getByRole("heading", { name: db.name })).toBeVisible();
@@ -216,8 +206,8 @@ test.describe("character page", () => {
   }) => {
     // An unfinished character: its id is never exposed by the API, so read it from the DB.
     await page.goto("/spin");
-    await page.getByRole("button", { name: "Start a new character" }).click();
-    await expect(page.getByRole("button", { name: "Spin strength" })).toBeEnabled();
+    await page.getByRole("button", { name: "Spin Your Destiny" }).click();
+    await page.getByRole("button", { name: "Pause" }).click(); // stays unfinished
     const unfinished = (await committedCharacter(context)).id;
 
     for (const id of [

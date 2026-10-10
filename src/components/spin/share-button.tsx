@@ -3,6 +3,7 @@
 import { Share2 } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { trackShare } from "@/lib/client/analytics";
 import { shareLink, type ShareOutcome } from "@/lib/client/share";
 
 const messages: Record<Exclude<ShareOutcome, "cancelled">, string> = {
@@ -31,6 +32,7 @@ export function ShareButton({ url, title, text }: { url: string; title: string; 
     );
     setOutcome(result);
     setBusy(false);
+    if (result === "shared" || result === "copied") trackShare(result);
   }
 
   return (

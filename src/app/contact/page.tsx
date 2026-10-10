@@ -1,36 +1,62 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocumentPage } from "@/components/layout/document-page";
+import { ContactForm } from "@/components/legal/contact-form";
+import { OperatorFact } from "@/components/legal/operator-fact";
 import { Notice } from "@/components/ui/notice";
+import { loadMailConfig } from "@/lib/contact/service";
+import { loadBusiness } from "@/lib/server/business";
 
 export const metadata: Metadata = {
   title: "Contact",
-  description: "How to reach the SpinDestiny team for support, reports and data requests.",
+  description: "How to reach SpinDestiny for support, abuse reports, data requests and grievances.",
 };
 
 export default function ContactPage() {
+  const b = loadBusiness();
+  const formAvailable = loadMailConfig() !== null;
   return (
     <DocumentPage
       title="Contact"
-      lead="Support, abuse reports and data requests will all come through this page."
+      lead="Support, abuse reports, accessibility barriers, data requests and grievances."
     >
-      <Notice tone="unavailable" title="No contact channel is open yet" className="mb-8">
-        A support email and contact form will be published here before launch. Until then there is
-        no way to send us a message through the site, and we don&apos;t collect any data that would
-        need a request to delete.
-      </Notice>
+      {formAvailable ? (
+        <ContactForm />
+      ) : (
+        <Notice tone="unavailable" title="The contact form isn't available" className="mb-8">
+          {b.supportEmail ? (
+            <>
+              Email us at <a href={`mailto:${b.supportEmail}`}>{b.supportEmail}</a>.
+            </>
+          ) : (
+            <>No contact channel has been published yet; it is required before launch.</>
+          )}
+        </Notice>
+      )}
 
-      <h2>What you&apos;ll be able to contact us about</h2>
+      <h2>Operator</h2>
       <ul>
-        <li>Problems with the site or your character.</li>
-        <li>Reporting an offensive character name or other abuse.</li>
-        <li>Questions about your data, or a request to delete it.</li>
         <li>
-          Accessibility barriers. See our <Link href="/accessibility">accessibility statement</Link>
-          .
+          Operator: <OperatorFact value={b.operatorName} />
         </li>
-        <li>Grievances under applicable consumer or data protection law.</li>
+        <li>
+          Address: <OperatorFact value={b.operatorAddress} />
+        </li>
+        <li>
+          Support email: <OperatorFact value={b.supportEmail} />
+        </li>
+        {b.supportPhone ? <li>Phone: {b.supportPhone}</li> : null}
+        <li>
+          Grievance officer: <OperatorFact value={b.grievanceOfficer} /> (
+          <OperatorFact value={b.grievanceEmail} />)
+        </li>
       </ul>
+
+      <h2>Reporting a character</h2>
+      <p>
+        Every public character page has a &ldquo;Report this character&rdquo; option. See also the{" "}
+        <Link href="/privacy-policy">privacy policy</Link> for data requests.
+      </p>
     </DocumentPage>
   );
 }

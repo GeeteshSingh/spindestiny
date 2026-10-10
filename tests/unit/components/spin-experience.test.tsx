@@ -1,324 +1,448 @@
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { wheelPresentation } from "@/components/spin/presentation";
 import { SpinExperience } from "@/components/spin/spin-experience";
+import { createSound, type Sound } from "@/lib/client/audio";
 import type {
   ApiResult,
+  PublicCharacter,
   RevealResponse,
   SessionResponse,
   SpinApi,
   StartResponse,
   WheelId,
 } from "@/lib/client/spin-api";
-import { WHEEL_IDS } from "@/lib/client/spin-state";
-import { character, deferred, results, sessionWith } from "../../helpers/spin-fixtures";
+import { REVEAL_ORDER, WHEEL_IDS } from "@/lib/client/spin-state";
+import {
+  antiheroResult,
+  character,
+  deferred,
+  results,
+  sessionWith,
+} from "../../helpers/spin-fixtures";
+
+/**
+ * Phase 4 Amendment A: one click runs the whole roulette. Real timers with tiny dwell
+ * times; the API is faked (results come only from it).
+ */
 
 const wheels = wheelPresentation();
+const TIMINGS = { dwellMs: 5, suspenseMs: 5, finalMs: 5, finalBeatMs: 5 };
 const ok = <T,>(data: T): ApiResult<T> => ({ ok: true, data });
 const none: ApiResult<SessionResponse> = {
   ok: false,
   error: { kind: "no_session", retryable: false },
 };
+const antihero: PublicCharacter = { ...character, alignment: "antihero", antiheroPath: null };
 
-function fakeApi(overrides: Partial<SpinApi> = {}) {
-  const revealed = new Set<WheelId>();
+function fakeApi(overrides: Partial<SpinApi> = {}, options: { antihero?: boolean } = {}) {
+  const revealed: WheelId[] = [];
+  const resultsFor = options.antihero ? { alignment: antiheroResult } : {};
   const api = {
     getCurrent: vi.fn(async () => none),
     start: vi.fn(async () => ok<StartResponse>({ outcome: "created", session: sessionWith([]) })),
     reveal: vi.fn(async (wheel: WheelId) => {
-      revealed.add(wheel);
-      const all = revealed.size === WHEEL_IDS.length;
+      if (!revealed.includes(wheel)) revealed.push(wheel);
+      const all = revealed.length === WHEEL_IDS.length;
+      const result = wheel === "alignment" && options.antihero ? antiheroResult : results[wheel];
       return ok<RevealResponse>({
-        result: results[wheel],
-        session: sessionWith([...revealed], all ? "completed" : "open"),
+        result,
+        session: sessionWith(revealed, all && !options.antihero ? "completed" : "open", {
+          pendingChoice: all && options.antihero,
+          results: resultsFor,
+        }),
       });
     }),
     complete: vi.fn(async () =>
-      ok<SessionResponse>({ session: sessionWith([...WHEEL_IDS], "completed") })
+      ok<SessionResponse>({
+        session: sessionWith([...WHEEL_IDS], options.antihero ? "open" : "completed", {
+          pendingChoice: options.antihero,
+          results: resultsFor,
+        }),
+      })
     ),
-    ...overrides,
+    chooseAntiheroPath: vi.fn(async (path: "save" | "destroy") =>
+      ok<SessionResponse>({
+        session: sessionWith([...WHEEL_IDS], "completed", {
+          results: resultsFor,
+          character: { ...antihero, antiheroPath: path },
+        }),
+      })
+    ),
   };
+  Object.assign(api, overrides);
   return api as typeof api & SpinApi;
 }
 
-async function renderSpin(api: SpinApi, reducedMotion = true, hasSessionCookie = true) {
-  render(
+function fakeSound() {
+  const calls: string[] = [];
+  const sound = {
+    setMuted: vi.fn(),
+    setStyle: vi.fn(),
+    unlock: vi.fn(() => void calls.push("unlock")),
+    spin: vi.fn((_t: number[], final: boolean) => void calls.push(final ? "spin:final" : "spin")),
+    land: vi.fn((final: boolean) => void calls.push(final ? "land:final" : "land")),
+    choice: vi.fn(() => void calls.push("choice")),
+    stopAll: vi.fn(() => void calls.push("stopAll")),
+  } satisfies Sound;
+  return { sound, calls };
+}
+
+async function renderSpin(
+  api: SpinApi,
+  options: {
+    reducedMotion?: boolean;
+    hasSessionCookie?: boolean;
+    sound?: Sound;
+    timings?: typeof TIMINGS;
+  } = {}
+) {
+  const sound = options.sound ?? fakeSound().sound;
+  const view = render(
     <SpinExperience
       wheels={wheels}
       api={api}
-      reducedMotion={() => reducedMotion}
-      hasSessionCookie={hasSessionCookie}
+      reducedMotion={() => options.reducedMotion ?? true}
+      hasSessionCookie={options.hasSessionCookie ?? false}
+      timings={options.timings ?? TIMINGS}
+      soundFactory={() => sound}
     />
   );
   await act(async () => {});
+  return view;
 }
 
-const wheelCard = (id: string) => document.querySelector(`[data-wheel="${id}"]`) as HTMLElement;
-const spinButton = (label: RegExp) => screen.getByRole("button", { name: label });
-
-async function startSession() {
-  await act(async () => {
-    fireEvent.click(screen.getByRole("button", { name: "Start a new character" }));
+const spinButton = () => screen.getByRole("button", { name: "Spin Your Destiny" });
+const card = (id: string) => document.querySelector(`[data-wheel="${id}"]`) as HTMLElement;
+const revealedIds = () =>
+  [...document.querySelectorAll('[data-status="revealed"]')].map((el) =>
+    el.getAttribute("data-wheel")
+  );
+// Whole sequences run on real timers through jsdom; under a parallel full-suite run they
+// need more than the 5 s default, so the budget is explicit (assertions are unchanged).
+vi.setConfig({ testTimeout: 20_000 });
+const waitForCard = () =>
+  waitFor(() => expect(screen.getByTestId("completed-character")).toBeInTheDocument(), {
+    timeout: 10_000,
   });
-}
+const sleep = (ms: number) => act(async () => new Promise((r) => setTimeout(r, ms)));
 
-let storageWrites: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
-  storageWrites = vi.spyOn(Storage.prototype, "setItem");
+  vi.stubGlobal("crypto", { ...crypto, randomUUID: () => "00000000-0000-4000-8000-000000000001" });
 });
-afterEach(() => {
-  expect(storageWrites).not.toHaveBeenCalled();
-});
+afterEach(() => vi.unstubAllGlobals());
 
-describe("starting a session", () => {
-  it("skips the session lookup when there is no session cookie (no 404 on first visit)", async () => {
+describe("one click runs the whole roulette", () => {
+  it("first visit: no session lookup, one 'Spin Your Destiny' button, no wheel buttons", async () => {
     const api = fakeApi();
-    await renderSpin(api, true, false);
+    await renderSpin(api);
     expect(api.getCurrent).not.toHaveBeenCalled();
-    expect(screen.getByRole("button", { name: "Start a new character" })).toBeEnabled();
+    expect(spinButton()).toBeInTheDocument();
+    expect(within(card("strength")).queryByRole("button")).toBeNull();
   });
 
-  it("shows the start action when there is no session, with wheels disabled", async () => {
+  it("one click reveals all 11 in order (alignment last) with reactions, then the card", async () => {
     const api = fakeApi();
     await renderSpin(api);
-    expect(api.getCurrent).toHaveBeenCalledTimes(1);
-    expect(spinButton(/^Spin strength$/)).toBeDisabled();
-  });
-
-  it("creates the key with crypto.randomUUID, sends it once per double click, and enables the wheels", async () => {
-    const pending = deferred<ApiResult<StartResponse>>();
-    const api = fakeApi({ start: vi.fn(() => pending.promise) });
-    const uuid = vi.spyOn(crypto, "randomUUID");
-    await renderSpin(api);
-    const button = screen.getByRole("button", { name: "Start a new character" });
-    fireEvent.click(button);
-    fireEvent.click(button);
+    fireEvent.click(spinButton());
+    await waitForCard();
     expect(api.start).toHaveBeenCalledTimes(1);
-    expect(api.start).toHaveBeenCalledWith(uuid.mock.results[0]!.value);
-    await act(async () => pending.resolve(ok({ outcome: "created", session: sessionWith([]) })));
-    expect(spinButton(/^Spin strength$/)).toBeEnabled();
-    expect(document.activeElement).toBe(spinButton(/^Spin alignment$/));
-    expect(window.location.href).not.toContain(String(uuid.mock.results[0]!.value));
-  });
-
-  it("reuses the same key when retrying a failed start, and a new key for the next character", async () => {
-    const start = vi
-      .fn<SpinApi["start"]>()
-      .mockResolvedValueOnce({ ok: false, error: { kind: "timeout", retryable: true } })
-      .mockResolvedValueOnce(
-        ok({ outcome: "replayed", session: sessionWith([...WHEEL_IDS], "completed") })
+    expect(api.reveal.mock.calls.map((c) => c[0])).toEqual([...REVEAL_ORDER]);
+    for (const id of REVEAL_ORDER) {
+      const lines = within(card(id)).getByTestId("wheel-result").querySelectorAll("p");
+      expect(lines.length, id).toBeGreaterThanOrEqual(2); // value (+ detail) + reaction
+    }
+    await waitFor(() =>
+      expect(screen.getByTestId("announcer")).toHaveTextContent(
+        `Character complete: ${character.name}.`
       )
-      .mockResolvedValueOnce(ok({ outcome: "created", session: sessionWith([]) }));
-    const api = fakeApi({ start });
-    await renderSpin(api);
-    await startSession();
-    expect(screen.getByRole("alert")).toHaveTextContent(/Connection problem/);
-    await startSession();
-    expect(start.mock.calls[1]![0]).toBe(start.mock.calls[0]![0]);
-    await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Create another character" }));
-    });
-    expect(start.mock.calls[2]![0]).not.toBe(start.mock.calls[0]![0]);
+    );
+    expect(document.activeElement?.textContent).toBe(character.name);
   });
 
-  it("resumes an existing session on load instead of starting a new one", async () => {
-    const api = fakeApi({ getCurrent: vi.fn(async () => ok({ session: sessionWith(["luck"]) })) });
+  it("a double click starts one session and one sequence", async () => {
+    const api = fakeApi();
     await renderSpin(api);
-    expect(api.start).not.toHaveBeenCalled();
-    expect(within(wheelCard("luck")).getByTestId("wheel-result")).toHaveTextContent("9");
-    expect(screen.getByText(/of 11 wheels spun/)).toHaveTextContent("1 of 11");
+    const button = spinButton();
+    fireEvent.click(button);
+    fireEvent.click(button);
+    await waitForCard();
+    expect(api.start).toHaveBeenCalledTimes(1);
+    expect(api.reveal).toHaveBeenCalledTimes(11);
+    expect(new Set(api.reveal.mock.calls.map((c) => c[0])).size).toBe(11);
   });
 
-  it("explains an expired session and offers a new one", async () => {
+  it("shows nothing for a wheel until the server answers, and waits for it", async () => {
+    const held = deferred<ApiResult<RevealResponse>>();
+    const real = fakeApi();
     const api = fakeApi({
-      getCurrent: vi.fn(
-        async () => ({ ok: false, error: { kind: "expired", retryable: false } }) as const
-      ),
+      reveal: vi.fn((wheel: WheelId) => (wheel === "strength" ? held.promise : real.reveal(wheel))),
     });
     await renderSpin(api);
-    expect(screen.getByRole("button", { name: "Start a new character" })).toBeEnabled();
-  });
-});
-
-describe("revealing a wheel", () => {
-  it("sends one request per double click and shows nothing until the server answers", async () => {
-    const pending = deferred<ApiResult<RevealResponse>>();
-    const api = fakeApi({ reveal: vi.fn(() => pending.promise) });
-    await renderSpin(api);
-    await startSession();
-    fireEvent.click(spinButton(/^Spin strength$/));
-    fireEvent.click(spinButton(/^Spinning strength$/));
+    fireEvent.click(spinButton());
+    await waitFor(() => expect(api.reveal).toHaveBeenCalledWith("strength"));
+    await sleep(30);
+    expect(screen.queryByTestId("stage-result")).toBeNull();
+    expect(revealedIds()).toEqual([]);
     expect(api.reveal).toHaveBeenCalledTimes(1);
-    const card = wheelCard("strength");
-    expect(card.dataset.status).toBe("pending");
-    expect(within(card).queryByTestId("reel")).toBeNull();
-    expect(within(card).queryByTestId("wheel-result")).toBeNull();
-    expect(spinButton(/^Spinning strength$/)).toHaveAttribute("aria-busy", "true");
-    expect(screen.getByTestId("announcer")).toHaveTextContent("Spinning Strength…");
     await act(async () =>
-      pending.resolve(ok({ result: results.strength, session: sessionWith(["strength"]) }))
+      held.resolve(ok({ result: results.strength, session: sessionWith(["strength"]) }))
     );
-    expect(within(card).getByTestId("wheel-result")).toHaveTextContent("72");
-  });
-
-  it("animates only after the server responds, ends on the exact server value, then shows it", async () => {
-    const pending = deferred<ApiResult<RevealResponse>>();
-    const api = fakeApi({ reveal: vi.fn(() => pending.promise) });
-    await renderSpin(api, false);
-    await startSession();
-    fireEvent.click(spinButton(/^Spin luck$/));
-    const card = wheelCard("luck");
-    expect(within(card).queryByTestId("reel")).toBeNull();
-    await act(async () =>
-      pending.resolve(ok({ result: results.luck, session: sessionWith(["luck"]) }))
-    );
-    const reel = within(card).getByTestId("reel");
-    const frames = within(reel).getAllByRole("listitem", { hidden: true });
-    expect(frames.at(-1)).toHaveTextContent("9");
-    expect(within(card).queryByTestId("wheel-result")).toBeNull();
-    expect(screen.getByText(/of 11 wheels spun/)).toHaveTextContent("0 of 11");
-    await act(async () => {
-      fireEvent.animationEnd(reel.querySelector("ul")!);
-    });
-    expect(within(card).getByTestId("wheel-result")).toHaveTextContent("9");
-    expect(screen.getByTestId("announcer")).toHaveTextContent("Luck: 9.");
-  });
-
-  it("finishes a stalled animation via the bounded fallback timer", async () => {
-    vi.useFakeTimers();
-    try {
-      const api = fakeApi();
-      await renderSpin(api, false);
-      await startSession();
-      await act(async () => {
-        fireEvent.click(spinButton(/^Spin luck$/));
-      });
-      expect(within(wheelCard("luck")).getByTestId("reel")).toBeTruthy();
-      await act(async () => {
-        vi.advanceTimersByTime(1700);
-      });
-      expect(within(wheelCard("luck")).getByTestId("wheel-result")).toHaveTextContent("9");
-    } finally {
-      vi.useRealTimers();
-    }
-  });
-
-  it("with reduced motion, never mounts the reel", async () => {
-    const api = fakeApi();
-    await renderSpin(api, true);
-    await startSession();
-    await act(async () => {
-      fireEvent.click(spinButton(/^Spin luck$/));
-    });
-    expect(document.querySelector("[data-testid=reel]")).toBeNull();
-    expect(within(wheelCard("luck")).getByTestId("wheel-result")).toHaveTextContent("9");
-  });
-
-  it("keeps independent wheels correct when responses arrive out of order", async () => {
-    const luck = deferred<ApiResult<RevealResponse>>();
-    const power = deferred<ApiResult<RevealResponse>>();
-    const api = fakeApi({
-      reveal: vi.fn((wheel: WheelId) => (wheel === "luck" ? luck.promise : power.promise)),
-    });
-    await renderSpin(api);
-    await startSession();
-    fireEvent.click(spinButton(/^Spin luck$/));
-    fireEvent.click(spinButton(/^Spin primary power$/));
-    await act(async () =>
-      power.resolve(ok({ result: results.power, session: sessionWith(["luck", "power"]) }))
-    );
-    expect(wheelCard("luck").dataset.status).toBe("pending");
-    await act(async () =>
-      luck.resolve(ok({ result: results.luck, session: sessionWith(["luck"]) }))
-    );
-    expect(within(wheelCard("luck")).getByTestId("wheel-result")).toHaveTextContent("9");
-    expect(within(wheelCard("power")).getByTestId("wheel-result")).toHaveTextContent("Stormcall");
-  });
-
-  it("a failed reveal shows an error and a retry, and never a result", async () => {
-    const reveal = vi
-      .fn<SpinApi["reveal"]>()
-      .mockResolvedValueOnce({ ok: false, error: { kind: "server", retryable: true, status: 500 } })
-      .mockResolvedValueOnce(ok({ result: results.speed, session: sessionWith(["speed"]) }));
-    const api = fakeApi({ reveal });
-    await renderSpin(api);
-    await startSession();
-    await act(async () => {
-      fireEvent.click(spinButton(/^Spin speed$/));
-    });
-    const card = wheelCard("speed");
-    expect(card.dataset.status).toBe("failed");
-    expect(within(card).getByRole("alert")).toHaveTextContent(/Something went wrong/);
-    expect(within(card).queryByTestId("wheel-result")).toBeNull();
-    await act(async () => {
-      fireEvent.click(spinButton(/^Retry speed$/));
-    });
-    expect(within(card).getByTestId("wheel-result")).toHaveTextContent("58");
-  });
-
-  it("a lost session resets the board and offers a new start", async () => {
-    const api = fakeApi({
-      reveal: vi.fn(
-        async () => ({ ok: false, error: { kind: "expired", retryable: false } }) as const
-      ),
-    });
-    await renderSpin(api);
-    await startSession();
-    await act(async () => {
-      fireEvent.click(spinButton(/^Spin speed$/));
-    });
-    expect(screen.getByText(/7-day window has ended/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Start a new character" })).toBeEnabled();
+    await waitFor(() => expect(revealedIds()).toContain("strength"));
   });
 });
 
-describe("completion", () => {
-  it("shows the server character only after the server confirms completion, and focuses it", async () => {
+describe("animation and sound", () => {
+  it("each reel lands on the server value; sounds play, the final one distinct", async () => {
     const api = fakeApi();
-    await renderSpin(api);
-    await startSession();
-    for (const id of WHEEL_IDS.slice(0, 10)) {
+    const { sound, calls } = fakeSound();
+    await renderSpin(api, { reducedMotion: false, sound });
+    fireEvent.click(spinButton());
+    for (const id of REVEAL_ORDER) {
+      const reel = await screen.findByTestId("reel", {}, { timeout: 10_000 });
+      const items = [...reel.querySelectorAll("li")].map((li) => li.textContent);
+      const r = results[id];
+      const expected =
+        r.kind === "stat" ? String(r.value) : r.kind === "trait" ? r.label : "Villain";
+      expect(items.at(-1), id).toBe(expected);
+      await act(async () => {}); // let the reel attach its animationend listener first
       await act(async () => {
-        fireEvent.click(wheelCard(id).querySelector("button")!);
+        reel.querySelector("ul")!.dispatchEvent(new Event("animationend"));
       });
+      await waitFor(() => expect(card(id)).toHaveAttribute("data-status", "revealed"));
     }
-    expect(screen.queryByTestId("completed-character")).toBeNull();
-    await act(async () => {
-      fireEvent.click(spinButton(/^Spin companion$/));
-    });
-    const card = screen.getByTestId("completed-character");
-    expect(within(card).getByRole("heading", { name: character.name })).toBe(
-      document.activeElement
-    );
-    expect(card).toHaveTextContent("Uncommon");
-    expect(card).toHaveTextContent("338");
-    expect(screen.getByTestId("announcer")).toHaveTextContent(
-      `Character complete: ${character.name}. uncommon, score 338.`
-    );
+    await waitForCard();
+    expect(calls[0]).toBe("unlock");
+    expect(calls.filter((c) => c === "spin")).toHaveLength(10);
+    expect(calls.filter((c) => c === "spin:final")).toHaveLength(1);
+    expect(calls).toContain("land:final");
   });
 
-  it("reveal all remaining uses the complete endpoint once", async () => {
+  it("reduced motion: never mounts a reel, same order and results", async () => {
+    const api = fakeApi();
+    await renderSpin(api, { reducedMotion: true });
+    const seen = vi.fn();
+    const observer = new MutationObserver(() => {
+      if (document.querySelector('[data-testid="reel"]')) seen();
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    fireEvent.click(spinButton());
+    await waitForCard();
+    observer.disconnect();
+    expect(seen).not.toHaveBeenCalled();
+    expect(api.reveal.mock.calls.map((c) => c[0])).toEqual([...REVEAL_ORDER]);
+  });
+
+  it("works with no audio at all (unavailable or blocked)", async () => {
+    const api = fakeApi();
+    await renderSpin(api, { sound: createSound(() => null) });
+    fireEvent.click(spinButton());
+    await waitForCard();
+    expect(api.reveal).toHaveBeenCalledTimes(11);
+  });
+
+  it("mute and sound style controls", async () => {
+    const { sound } = fakeSound();
+    await renderSpin(fakeApi(), { sound });
+    const toggle = screen.getByRole("button", { name: "Sound" });
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await waitFor(() => expect(sound.setMuted).toHaveBeenLastCalledWith(true));
+    fireEvent.click(screen.getByRole("radio", { name: "Cinematic" }));
+    await waitFor(() => expect(sound.setStyle).toHaveBeenLastCalledWith("cinematic"));
+  });
+});
+
+describe("pause, skip, failure and resume", () => {
+  it("Pause stops after the current result; Continue resumes to the end", async () => {
     const api = fakeApi();
     await renderSpin(api);
-    await startSession();
-    const button = screen.getByRole("button", { name: "Reveal all remaining" });
-    await act(async () => {
-      fireEvent.click(button);
-      fireEvent.click(button);
-    });
-    expect(api.complete).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("completed-character")).toBeTruthy();
+    fireEvent.click(spinButton());
+    fireEvent.click(await screen.findByRole("button", { name: "Pause" }));
+    await sleep(60);
+    const count = api.reveal.mock.calls.length;
+    await sleep(60);
+    expect(api.reveal.mock.calls.length).toBe(count);
+    expect(count).toBeLessThan(11);
+    expect(screen.getByTestId("announcer")).toHaveTextContent("Paused.");
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitForCard();
+    expect(api.reveal.mock.calls.map((c) => c[0])).toEqual([...REVEAL_ORDER]);
   });
 
-  it("restores a completed character after a refresh with identical details", async () => {
+  it("Skip to the end uses the complete endpoint once and shows everything", async () => {
+    const api = fakeApi();
+    await renderSpin(api);
+    fireEvent.click(spinButton());
+    await waitFor(() => expect(revealedIds().length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await sleep(30);
+    const skip = screen.getByRole("button", { name: "Skip to the end" });
+    fireEvent.click(skip);
+    fireEvent.click(skip);
+    await waitForCard();
+    expect(api.complete).toHaveBeenCalledTimes(1);
+    expect(revealedIds()).toHaveLength(11);
+  });
+
+  it("a failed reveal shows an error, never a result, and Continue retries it", async () => {
+    const real = fakeApi();
+    let failSpeed = true;
     const api = fakeApi({
-      getCurrent: vi.fn(async () => ok({ session: sessionWith([...WHEEL_IDS], "completed") })),
+      reveal: vi.fn(async (wheel: WheelId) => {
+        if (wheel === "speed" && failSpeed) {
+          failSpeed = false;
+          return { ok: false, error: { kind: "server", retryable: true } } as const;
+        }
+        return real.reveal(wheel);
+      }),
     });
     await renderSpin(api);
-    const card = screen.getByTestId("completed-character");
-    expect(card).toHaveTextContent(character.name);
-    expect(card).toHaveTextContent("338");
-    expect(card).toHaveTextContent("Stormcall");
+    fireEvent.click(spinButton());
+    await screen.findByRole("alert", {}, { timeout: 10_000 });
+    expect(card("speed")).toHaveAttribute("data-status", "failed");
+    expect(within(card("speed")).queryByTestId("wheel-result")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitForCard();
+  });
+
+  it("resumes an unfinished session: shows stored results, waits for Continue", async () => {
+    const real = fakeApi();
+    await real.reveal("strength");
+    await real.reveal("speed");
+    await real.reveal("intelligence");
+    const api = fakeApi({
+      getCurrent: vi.fn(async () =>
+        ok({ session: sessionWith(["strength", "speed", "intelligence"]) })
+      ),
+      reveal: real.reveal,
+    });
+    real.reveal.mockClear();
+    await renderSpin(api, { hasSessionCookie: true });
+    expect(revealedIds().sort()).toEqual(["intelligence", "speed", "strength"]);
+    await sleep(30);
+    expect(real.reveal).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
+    await waitForCard();
+    expect(real.reveal.mock.calls[0]![0]).toBe("durability");
     expect(api.start).not.toHaveBeenCalled();
+  });
+
+  it("an expired session explains itself and offers a new spin", async () => {
+    const api = fakeApi({
+      getCurrent: vi.fn(async () => ({
+        ok: false as const,
+        error: { kind: "expired" as const, retryable: false },
+      })),
+    });
+    await renderSpin(api, { hasSessionCookie: true });
+    expect(spinButton()).toBeInTheDocument();
+  });
+});
+
+describe("Antihero", () => {
+  it("stops for the choice, records it once, then shows the card with the path", async () => {
+    const api = fakeApi({}, { antihero: true });
+    const { sound, calls } = fakeSound();
+    await renderSpin(api, { sound });
+    fireEvent.click(spinButton());
+    const panel = await screen.findByTestId("antihero-choice", {}, { timeout: 10_000 });
+    expect(screen.queryByTestId("completed-character")).toBeNull();
+    expect(calls).toContain("choice");
+    await waitFor(() =>
+      expect(screen.getByTestId("announcer")).toHaveTextContent("Antihero. Choose a path")
+    );
+    expect(within(panel).getByRole("button", { name: "Save Mankind" })).toBeInTheDocument();
+    const destroy = within(panel).getByRole("button", { name: "Destroy Mankind" });
+    fireEvent.click(destroy);
+    fireEvent.click(destroy);
+    await waitForCard();
+    expect(api.chooseAntiheroPath).toHaveBeenCalledTimes(1);
+    expect(api.chooseAntiheroPath).toHaveBeenCalledWith("destroy");
+    expect(screen.getByTestId("antihero-path")).toHaveTextContent("Chose to destroy mankind");
+  });
+
+  it("a pending choice is shown again after a refresh", async () => {
+    const api = fakeApi(
+      {
+        getCurrent: vi.fn(async () =>
+          ok({
+            session: sessionWith([...WHEEL_IDS], "open", {
+              pendingChoice: true,
+              results: { alignment: antiheroResult },
+            }),
+          })
+        ),
+      },
+      { antihero: true }
+    );
+    await renderSpin(api, { hasSessionCookie: true });
+    expect(screen.getByTestId("antihero-choice")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Continue" })).toBeNull();
+    expect(api.reveal).not.toHaveBeenCalled();
+  });
+});
+
+describe("pacing and cleanup (audio and spin refinement)", () => {
+  it("uses the chosen spin shapes: 2.6 s for stats and traits, 5 s for the final spin", async () => {
+    const { spinShape, spinTicks } = await import("@/components/spin/roulette-stage");
+    expect(spinShape("strength")).toEqual({ frames: 22, durationMs: 2600 });
+    expect(spinShape("companion")).toEqual({ frames: 22, durationMs: 2600 });
+    expect(spinShape("alignment")).toEqual({ frames: 30, durationMs: 5000 });
+    expect(spinTicks("alignment")).toHaveLength(30);
+    expect(spinTicks("alignment").at(-1)).toBeCloseTo(5000, 3);
+  });
+
+  it("Skip mid-spin finishes the spinning wheel at once and stops scheduled sound", async () => {
+    const api = fakeApi();
+    const { sound, calls } = fakeSound();
+    await renderSpin(api, { reducedMotion: false, sound });
+    fireEvent.click(spinButton());
+    await screen.findByTestId("reel", {}, { timeout: 10_000 }); // strength is spinning
+    fireEvent.click(screen.getByRole("button", { name: "Skip to the end" }));
+    await waitForCard();
+    expect(screen.queryByTestId("reel")).toBeNull();
+    expect(api.complete).toHaveBeenCalledTimes(1);
+    expect(revealedIds()).toHaveLength(11);
+    expect(calls).toContain("stopAll");
+  });
+
+  it("holds on the stopped final reel for the beat, then reveals", async () => {
+    const api = fakeApi();
+    await renderSpin(api, { reducedMotion: false, timings: { ...TIMINGS, finalBeatMs: 400 } });
+    fireEvent.click(spinButton());
+    for (const id of REVEAL_ORDER) {
+      const reel = await screen.findByTestId("reel", {}, { timeout: 10_000 });
+      await act(async () => {}); // let the reel attach its animationend listener first
+      await act(async () => {
+        reel.querySelector("ul")!.dispatchEvent(new Event("animationend"));
+      });
+      if (id === "alignment") {
+        // The reel has stopped, but the reveal waits for the beat.
+        await sleep(150);
+        expect(card("alignment")).toHaveAttribute("data-status", "spinning");
+      }
+      await waitFor(() => expect(card(id)).toHaveAttribute("data-status", "revealed"));
+    }
+    await waitForCard();
+  });
+
+  it("leaving the page stops any scheduled sound", async () => {
+    const { sound } = fakeSound();
+    const view = await renderSpin(fakeApi(), { sound });
+    view.unmount();
+    expect(sound.stopAll).toHaveBeenCalled();
+  });
+});
+
+describe("advertising (Phase 9)", () => {
+  it("the game completes normally with ads disabled, and no ad slot or ad script appears", async () => {
+    const api = fakeApi();
+    await renderSpin(api);
+    fireEvent.click(spinButton());
+    await waitForCard();
+    expect(screen.queryByTestId("ad-slot")).toBeNull();
+    expect(document.querySelectorAll("script[src]")).toHaveLength(0);
   });
 });

@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocumentPage } from "@/components/layout/document-page";
+import { OperatorFact } from "@/components/legal/operator-fact";
+import { loadBusiness } from "@/lib/server/business";
 
 export const metadata: Metadata = {
   title: "About",
@@ -8,6 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default function AboutPage() {
+  const b = loadBusiness();
   return (
     <DocumentPage
       title="About SpinDestiny"
@@ -27,15 +30,14 @@ export default function AboutPage() {
       <h2>How it&apos;s funded</h2>
       <p>
         Playing is free. The site may show clearly labelled advertising in future, and may offer an
-        optional way to support the project through UPI. Neither will ever affect gameplay, and
-        neither is active today.
+        optional way to support the project through UPI. Neither ever affects gameplay. See{" "}
+        <Link href="/refund-policy">refunds and donations</Link>.
       </p>
 
       <h2>Who runs it</h2>
       <p>
-        The operator&apos;s legal name and contact details haven&apos;t been published yet. They
-        will appear here, and on the <Link href="/contact">contact page</Link>, before the site
-        launches.
+        Operated by <OperatorFact value={b.operatorName} />. Contact details are on the{" "}
+        <Link href="/contact">contact page</Link>.
       </p>
 
       <h2>Project status</h2>

@@ -13,6 +13,7 @@ export const pageRoutes = [
   "/cookie-policy",
   "/refund-policy",
   "/accessibility",
+  "/privacy-choices",
   "/account",
   "/admin",
 ] as const;

@@ -1,5 +1,12 @@
 import type { Alignment } from "../ui/badge";
 
+/** Existing palette: hero cyan, villain violet, antihero neutral (gold is for rarity). */
+export const CREST_COLOURS: Record<Alignment, { main: string; soft: string }> = {
+  hero: { main: "#22d3ee", soft: "#0e3a4a" },
+  villain: { main: "#a78bfa", soft: "#2d1f5c" },
+  antihero: { main: "#a9b0d3", soft: "#1b2347" },
+};
+
 /** Original placeholder artwork: an alignment crest. Replaced by character art in a later phase. */
 export function CharacterCrest({
   alignment,
@@ -9,8 +16,7 @@ export function CharacterCrest({
   className?: string;
 }) {
   const hero = alignment === "hero";
-  const main = hero ? "#22d3ee" : "#a78bfa";
-  const soft = hero ? "#0e3a4a" : "#2d1f5c";
+  const { main, soft } = CREST_COLOURS[alignment];
   return (
     <svg aria-hidden viewBox="0 0 200 200" className={className}>
       <defs>
@@ -28,7 +34,13 @@ export function CharacterCrest({
         stroke={main}
         strokeWidth="3"
       />
-      {hero ? (
+      {alignment === "antihero" ? (
+        // Two crossed blades.
+        <g stroke={main} strokeWidth="7" strokeLinecap="round">
+          <path d="M76 64l48 60M124 64l-48 60" />
+          <path d="M70 112l14 14M130 112l-14 14" strokeWidth="5" />
+        </g>
+      ) : hero ? (
         <path d="M100 60l10 22 24 3-18 16 5 24-21-12-21 12 5-24-18-16 24-3z" fill={main} />
       ) : (
         <path

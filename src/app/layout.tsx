@@ -1,8 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible, Grenze } from "next/font/google";
+import { AnalyticsBeacon } from "@/components/analytics/analytics-beacon";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { ConsentBanner } from "@/components/legal/consent";
+import { optionalCategories } from "@/lib/consent";
 import { SiteHeader } from "@/components/layout/site-header";
 import { siteConfig } from "@/config/site";
+import { analyticsConfig } from "@/lib/analytics/config";
 import "./globals.css";
 
 const grenze = Grenze({
@@ -58,6 +62,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
           {children}
         </main>
         <SiteFooter />
+        <ConsentBanner categories={optionalCategories()} />
+        {analyticsConfig().enabled ? <AnalyticsBeacon /> : null}
       </body>
     </html>
   );

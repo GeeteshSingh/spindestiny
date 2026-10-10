@@ -1,11 +1,14 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 import {
+  REVEAL_ORDER,
   WHEEL_IDS,
   canRevealAll,
   initialSpinState,
+  nextWheel,
   revealedCount,
   showCharacter,
+  showChoice,
   spinReducer,
   type SpinAction,
   type SpinState,
@@ -69,6 +72,7 @@ function sessionWith(revealed: WheelId[], status: SessionView["status"] = "open"
       revealed: revealed.includes(id),
       ...(revealed.includes(id) ? { result: results[id] } : {}),
     })),
+    pendingChoice: null,
     ...(status === "completed" ? { character } : {}),
   };
 }
@@ -343,5 +347,106 @@ describe("completion is server-controlled", () => {
     expect(state.phase).toBe("expired");
     expect(revealedCount(state)).toBe(0);
     expect(state.character).toBeNull();
+  });
+});
+
+describe("automatic sequence (Phase 4 Amendment A)", () => {
+  const land = (state: SpinState, wheel: WheelId, animate = false) =>
+    (
+      [
+        { type: "reveal-requested", wheel },
+        {
+          type: "reveal-succeeded",
+          wheel,
+          result: results[wheel],
+          session: sessionWith([wheel]),
+          animate,
+        },
+        ...(animate ? [{ type: "animation-finished", wheel }] : []),
+      ] as SpinAction[]
+    ).reduce(spinReducer, state);
+
+  it("reveal order matches the server: six stats, four traits, alignment last", async () => {
+    const { revealOrder } = await import("@/lib/sessions/view");
+    const { rulesV2 } = await import("@/lib/generation/rules-v2");
+    expect([...REVEAL_ORDER]).toEqual(revealOrder(rulesV2));
+    expect(REVEAL_ORDER.at(-1)).toBe("alignment");
+  });
+
+  it("starts only with an active, unfinished session", () => {
+    expect(spinReducer(initialSpinState("no-session"), { type: "sequence-started" }).sequence).toBe(
+      "idle"
+    );
+    expect(spinReducer(active(), { type: "sequence-started" }).sequence).toBe("running");
+    expect(spinReducer(active([...WHEEL_IDS]), { type: "sequence-started" }).sequence).toBe("idle");
+  });
+
+  it("dwells on each landed result while running, then moves on", () => {
+    let state = spinReducer(active(), { type: "sequence-started" });
+    expect(nextWheel(state)).toBe("strength");
+    state = land(state, "strength", true);
+    expect(state.dwell).toBe("strength");
+    expect(nextWheel(state)).toBe("speed");
+    state = spinReducer(state, { type: "dwell-finished" });
+    expect(state.dwell).toBeNull();
+    expect(state.sequence).toBe("running");
+  });
+
+  it("does not dwell when not running (manual or resumed reveals)", () => {
+    expect(land(active(), "strength").dwell).toBeNull();
+  });
+
+  it("finishes after the last dwell; the card and choice wait for it", () => {
+    let state = spinReducer(active(REVEAL_ORDER.slice(0, 10) as WheelId[]), {
+      type: "sequence-started",
+    });
+    state = spinReducer(spinReducer(state, { type: "reveal-requested", wheel: "alignment" }), {
+      type: "reveal-succeeded",
+      wheel: "alignment",
+      result: results.alignment,
+      session: sessionWith([...WHEEL_IDS], "completed"),
+      animate: false,
+    });
+    expect(state.character).not.toBeNull();
+    expect(showCharacter(state)).toBe(false); // still dwelling on the alignment
+    state = spinReducer(state, { type: "dwell-finished" });
+    expect(state.sequence).toBe("idle");
+    expect(showCharacter(state)).toBe(true);
+  });
+
+  it("pauses, and a failed reveal pauses too", () => {
+    let state = spinReducer(active(), { type: "sequence-started" });
+    expect(spinReducer(state, { type: "sequence-paused" }).sequence).toBe("paused");
+    state = spinReducer(state, { type: "reveal-requested", wheel: "strength" });
+    state = spinReducer(state, { type: "reveal-failed", wheel: "strength", message: "x" });
+    expect(state.sequence).toBe("paused");
+    expect(nextWheel(state)).toBe("strength"); // Continue retries the same wheel
+  });
+
+  it("an Antihero waits for the choice, then completes", () => {
+    const pending = { ...sessionWith([...WHEEL_IDS]), pendingChoice: "antihero_path" as const };
+    let state = run({ type: "loaded", session: pending });
+    expect(state.pendingChoice).toBe(true);
+    expect(showChoice(state)).toBe(true);
+    expect(showCharacter(state)).toBe(false);
+    state = spinReducer(state, { type: "choice-requested" });
+    expect(state.choosing).toBe(true);
+    expect(spinReducer(state, { type: "choice-requested" })).toBe(state); // no double submit
+    state = spinReducer(state, {
+      type: "choice-succeeded",
+      session: sessionWith([...WHEEL_IDS], "completed"),
+    });
+    expect(state.pendingChoice).toBe(false);
+    expect(showChoice(state)).toBe(false);
+    expect(showCharacter(state)).toBe(true);
+  });
+
+  it("a failed choice keeps the choice open with an error", () => {
+    const pending = { ...sessionWith([...WHEEL_IDS]), pendingChoice: "antihero_path" as const };
+    let state = run({ type: "loaded", session: pending }, { type: "choice-requested" });
+    state = spinReducer(state, { type: "choice-failed", message: "Try again." });
+    expect(state.choosing).toBe(false);
+    expect(showChoice(state)).toBe(true);
+    expect(state.notice?.message).toBe("Try again.");
   });
 });

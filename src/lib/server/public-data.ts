@@ -3,9 +3,10 @@ import { cache } from "react";
 import { findPublicCharacter } from "@/lib/characters/public-query";
 import type { PublicCharacter } from "@/lib/characters/public-view";
 import { getDb } from "@/lib/db";
-import { rulesV1 } from "@/lib/generation/rules-v1";
+import { CURRENT_RULES } from "@/lib/generation/rules";
 import type { LeaderboardPosition } from "@/lib/leaderboard/cursor";
 import { leaderboardRank, listLeaderboard, type Board } from "@/lib/leaderboard/query";
+import { logError } from "@/lib/server/log";
 
 /**
  * Server-only data access for the public pages (character page, leaderboards, home).
@@ -14,7 +15,7 @@ import { leaderboardRank, listLeaderboard, type Board } from "@/lib/leaderboard/
  */
 
 export const getPublicCharacter = cache((id: string): Promise<PublicCharacter | null> =>
-  findPublicCharacter(getDb(), rulesV1, id)
+  findPublicCharacter(getDb(), CURRENT_RULES, id)
 );
 
 /** Exact ranks on the combined board and on the character's side, if listed. */
@@ -33,10 +34,12 @@ export const getCharacterRanks = cache(async (id: string) => {
     },
   });
   if (!row) return { all: null, side: null };
-  const side: Board = row.alignment === "HERO" ? "heroes" : "villains";
+  // Antiheroes are on the all-characters board only (ADR-026).
+  const side: Board | null =
+    row.alignment === "HERO" ? "heroes" : row.alignment === "VILLAIN" ? "villains" : null;
   const [all, sideRank] = await Promise.all([
     leaderboardRank(db, "all", row),
-    leaderboardRank(db, side, row),
+    side ? leaderboardRank(db, side, row) : null,
   ]);
   return { all, side: sideRank };
 });
@@ -69,5 +72,5 @@ export async function publicOrigin(): Promise<string> {
 
 /** Logs a failure without request data, tokens or stack traces (same policy as the API). */
 export function logPageError(page: string, error: unknown) {
-  console.error("page_error", { page, message: (error as Error)?.message });
+  logError("page_error", { page }, error);
 }

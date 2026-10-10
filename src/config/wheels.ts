@@ -17,7 +17,8 @@ export const wheels: WheelDefinition[] = [
     id: "alignment",
     label: "Alignment",
     kind: "trait",
-    description: "Hero or villain. Decides which leaderboard you join.",
+    description:
+      "Hero, villain or antihero, revealed last. Heroes and villains also join their own leaderboard.",
   },
   {
     id: "strength",

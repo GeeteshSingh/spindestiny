@@ -39,6 +39,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
       { href: "/privacy-policy", label: "Privacy policy" },
       { href: "/terms", label: "Terms" },
       { href: "/cookie-policy", label: "Cookie policy" },
+      { href: "/privacy-choices", label: "Privacy choices" },
       { href: "/refund-policy", label: "Refunds and donations" },
     ],
   },

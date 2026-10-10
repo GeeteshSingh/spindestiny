@@ -18,6 +18,7 @@ export const publicCharacter: PublicCharacter = {
   id: "0a1b2c3d4e5f",
   name: "Magister Sorrel the Riddle-Keeper",
   alignment: "villain",
+  antiheroPath: null,
   rarity: "uncommon",
   score: 349,
   statTotal: 339,

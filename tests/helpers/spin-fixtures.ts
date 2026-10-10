@@ -37,6 +37,7 @@ export const character: PublicCharacter = {
   id: "0a1b2c3d4e5f",
   name: "Captain Ashveil the Unbending",
   alignment: "villain",
+  antiheroPath: null,
   rarity: "uncommon",
   score: 338,
   statTotal: 324,
@@ -54,10 +55,22 @@ export const character: PublicCharacter = {
   completedAt: "2026-10-11T06:05:00.000Z",
 };
 
+export const antiheroResult: WheelResult = {
+  wheel: "alignment",
+  kind: "alignment",
+  alignment: "antihero",
+};
+
 export function sessionWith(
   revealed: readonly WheelId[],
-  status: SessionView["status"] = "open"
+  status: SessionView["status"] = "open",
+  options: {
+    pendingChoice?: boolean;
+    character?: PublicCharacter;
+    results?: Partial<Record<WheelId, WheelResult>>;
+  } = {}
 ): SessionView {
+  const resultFor = (id: WheelId) => options.results?.[id] ?? results[id];
   return {
     status,
     createdAt: "2026-10-11T06:00:00.000Z",
@@ -67,12 +80,13 @@ export function sessionWith(
     totalWheels: 11,
     wheels: WHEEL_IDS.map((id) => ({
       id,
-      kind: results[id].kind,
+      kind: resultFor(id).kind,
       label: id,
       revealed: revealed.includes(id),
-      ...(revealed.includes(id) ? { result: results[id] } : {}),
+      ...(revealed.includes(id) ? { result: resultFor(id) } : {}),
     })),
-    ...(status === "completed" ? { character } : {}),
+    pendingChoice: options.pendingChoice ? "antihero_path" : null,
+    ...(status === "completed" ? { character: options.character ?? character } : {}),
   };
 }
 

@@ -73,6 +73,7 @@ export function chiSquare(observed: number[], expectedProbabilities: number[]): 
 /** Chi-square critical values at alpha = 0.001 (upper tail), from standard tables. */
 export const CHI_SQUARE_CRITICAL_0_001: Record<number, number> = {
   1: 10.828,
+  2: 13.816,
   5: 20.515,
   11: 31.264,
   23: 49.728,

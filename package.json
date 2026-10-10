@@ -7,6 +7,7 @@
     "dev": "next dev --turbopack",
     "build": "prisma generate --config prisma/config.ts && next build",
     "start": "next start",
+    "postinstall": "prisma generate --config prisma/config.ts",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json --noEmit",
@@ -24,16 +25,25 @@
     "test:e2e": "node scripts/run-e2e.mjs",
     "db:up": "bash scripts/db-up.sh",
     "test:integration": "vitest run --config vitest.integration.config.ts",
-    "db:cleanup": "tsx scripts/cleanup-sessions.ts"
+    "db:cleanup": "tsx scripts/cleanup-sessions.ts",
+    "reel:worker": "tsx scripts/reel-worker.ts",
+    "reel:sfx": "node scripts/generate-reel-sfx.mjs",
+    "assets:check": "tsx scripts/check-assets.ts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.0",
     "@prisma/client": "^7.10.0",
+    "@remotion/bundler": "4.0.534",
+    "@remotion/google-fonts": "4.0.534",
+    "@remotion/renderer": "4.0.534",
+    "@vercel/blob": "^2.8.1",
     "lucide-react": "^1.54.0",
     "next": "15.5.27",
+    "nodemailer": "^10.1.0",
     "pg": "^8.23.1",
     "react": "19.1.0",
     "react-dom": "19.1.0",
+    "remotion": "4.0.534",
     "zod": "^4.6.5"
   },
   "devDependencies": {
@@ -45,6 +55,7 @@
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.5",
+    "@types/nodemailer": "^8.0.2",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
@@ -63,5 +74,10 @@
   "allowScripts": {
     "prisma@7.10.0": true,
     "@prisma/engines@7.10.0": true
+  },
+  "overrides": {
+    "postcss": "^8.5.29",
+    "mysql2": "^3.24.5",
+    "deepmerge-ts": "^8.0.2"
   }
 }

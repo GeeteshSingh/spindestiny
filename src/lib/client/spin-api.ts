@@ -1,4 +1,5 @@
 import type { PublicCharacter } from "@/lib/characters/public-view";
+import { attributionHeader } from "./analytics";
 import type { SessionView, WheelId, WheelResult } from "@/lib/sessions/view";
 
 /**
@@ -13,7 +14,14 @@ import type { SessionView, WheelId, WheelResult } from "@/lib/sessions/view";
 export type { PublicCharacter, SessionView, WheelId, WheelResult };
 
 export type ApiErrorKind =
-  "network" | "timeout" | "server" | "rate_limited" | "no_session" | "expired" | "invalid";
+  | "network"
+  | "timeout"
+  | "server"
+  | "rate_limited"
+  | "no_session"
+  | "expired"
+  | "conflict"
+  | "invalid";
 
 export type ApiError = {
   kind: ApiErrorKind;
@@ -44,6 +52,8 @@ class AttemptError extends Error {
 function errorForStatus(status: number, retryAfter: string | null): ApiError {
   if (status === 404) return { kind: "no_session", retryable: false, status };
   if (status === 410) return { kind: "expired", retryable: false, status };
+  // Out-of-order reveal or a locked/unavailable Antihero choice: never retried.
+  if (status === 409) return { kind: "conflict", retryable: false, status };
   if (status === 429) {
     const seconds = Number(retryAfter);
     return {
@@ -115,11 +125,17 @@ export function createSpinApi({
     getCurrent: () =>
       request<SessionResponse>("/api/sessions/current", { method: "GET", headers: {} }),
     /** `idempotencyKey` must come from crypto.randomUUID() and live in memory only. */
-    start: (idempotencyKey: string) =>
-      request<StartResponse>("/api/sessions", {
+    start: (idempotencyKey: string) => {
+      // Owner analytics (ADR-035): where this visit came from; null when analytics is off.
+      const attribution = attributionHeader();
+      return request<StartResponse>("/api/sessions", {
         method: "POST",
-        headers: { "Idempotency-Key": idempotencyKey },
-      }),
+        headers: {
+          "Idempotency-Key": idempotencyKey,
+          ...(attribution ? { "X-SD-Attribution": attribution } : {}),
+        },
+      });
+    },
     reveal: (wheel: WheelId) =>
       request<RevealResponse>("/api/sessions/current/reveals", {
         method: "POST",
@@ -128,6 +144,13 @@ export function createSpinApi({
       }),
     complete: () =>
       request<SessionResponse>("/api/sessions/current/complete", { method: "POST", headers: {} }),
+    /** Permanent Antihero choice (ADR-026); repeating the same path is idempotent. */
+    chooseAntiheroPath: (path: "save" | "destroy") =>
+      request<SessionResponse>("/api/sessions/current/antihero-path", {
+        method: "POST",
+        headers: jsonHeaders,
+        body: JSON.stringify({ path }),
+      }),
   };
 }
 

@@ -12,6 +12,8 @@ export type CharacterCardData = {
   rarityTier?: RarityTier;
   /** null when the card isn't a scored, generated character. */
   score: number | null;
+  /** An Antihero's chosen path, e.g. "Chose to save mankind" (ADR-026). */
+  path?: string;
   stats: { label: string; value: number }[];
   traits: { label: string; value: string }[];
 };
@@ -30,13 +32,17 @@ export function CharacterCard({
   headingLevel?: "h1" | "h2";
 }) {
   const Heading = headingLevel;
-  const hero = character.alignment === "hero";
+  const border = {
+    hero: "border-hero/40",
+    villain: "border-villain/40",
+    antihero: "border-line-strong",
+  }[character.alignment];
   return (
     <article
       aria-labelledby="character-name"
       className={cn(
         "overflow-hidden rounded-card border bg-surface shadow-[0_30px_80px_-30px_rgb(0_0_0/0.8)]",
-        hero ? "border-hero/40" : "border-villain/40",
+        border,
         className
       )}
     >
@@ -60,6 +66,11 @@ export function CharacterCard({
           >
             {character.name}
           </Heading>
+          {character.path ? (
+            <p className="mt-2 font-bold text-ink" data-testid="antihero-path">
+              {character.path}
+            </p>
+          ) : null}
           <p className="mt-1 text-ink-muted">
             {character.score === null ? (
               "Not scored"

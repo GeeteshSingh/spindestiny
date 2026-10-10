@@ -58,15 +58,12 @@ test("leaderboard tabs mark the current view", async ({ page }) => {
   );
 });
 
-test("spin controls stay disabled until a session is started", async ({ page }) => {
-  // Replaces the Phase 1 "spinning isn't open yet" check: spinning now works, so the
-  // stronger assertion is that wheels can't be used before a server session exists.
+test("one 'Spin Your Destiny' button; no per-wheel buttons (Phase 4 Amendment A)", async ({
+  page,
+}) => {
   await page.goto("/spin");
-  const buttons = page.getByRole("button", { name: /^Spin / });
-  await expect(buttons).toHaveCount(11);
-  for (const b of await buttons.all()) await expect(b).toBeDisabled();
-  await page.getByRole("button", { name: "Start a new character" }).click();
-  for (const b of await buttons.all()) await expect(b).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Spin Your Destiny" })).toBeVisible();
+  await expect(page.locator("[data-wheel] button")).toHaveCount(0);
 });
 
 test.describe("reduced motion", () => {

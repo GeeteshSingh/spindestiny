@@ -20,6 +20,8 @@ export type WheelPresentation = {
   tierLabels: Record<string, string>;
 };
 
+const noop = () => {};
+
 const statusText: Record<WheelUi["status"], string> = {
   idle: "Not spun",
   pending: "Spinning…",
@@ -31,18 +33,23 @@ const statusText: Record<WheelUi["status"], string> = {
 export function WheelCard({
   wheel,
   state,
-  enabled,
+  enabled = false,
   onSpin,
   onAnimationDone,
   buttonRef,
+  readOnly = false,
+  reaction,
 }: {
   wheel: WheelPresentation;
   state: WheelUi;
   /** False until a session exists. */
-  enabled: boolean;
-  onSpin: () => void;
-  onAnimationDone: () => void;
+  enabled?: boolean;
+  onSpin?: () => void;
+  onAnimationDone?: () => void;
   buttonRef?: Ref<HTMLButtonElement>;
+  /** Results log for the automated roulette: no button, no reel (the stage animates). */
+  readOnly?: boolean;
+  reaction?: string;
 }) {
   const Icon = wheelIcons[wheel.id];
   const isStat = wheel.kind === "stat";
@@ -100,14 +107,15 @@ export function WheelCard({
       </div>
 
       <div className="min-h-16 flex-1">
-        {state.status === "spinning" && state.result ? (
-          <Reel items={reelItems(state.result, wheel.options)} onDone={onAnimationDone} />
+        {state.status === "spinning" && state.result && !readOnly ? (
+          <Reel items={reelItems(state.result, wheel.options)} onDone={onAnimationDone ?? noop} />
         ) : result ? (
           <div data-testid="wheel-result">
             <p className="text-2xl font-bold text-ink tabular-nums [overflow-wrap:anywhere]">
               {resultLabel(result)}
             </p>
             {detail ? <p className="text-sm text-ink-muted">{detail}</p> : null}
+            {reaction ? <p className="mt-2 text-sm text-ink">{reaction}</p> : null}
           </div>
         ) : (
           <p className="text-sm text-ink-muted">{wheel.description}</p>
@@ -121,17 +129,19 @@ export function WheelCard({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
         <span className="text-ink-faint">{statusText[state.status]}</span>
-        <Button
-          ref={buttonRef}
-          variant="secondary"
-          disabled={!enabled}
-          aria-disabled={enabled && !actionable ? true : undefined}
-          aria-busy={busy || undefined}
-          aria-label={accessibleName}
-          onClick={() => actionable && onSpin()}
-        >
-          {buttonLabel}
-        </Button>
+        {readOnly ? null : (
+          <Button
+            ref={buttonRef}
+            variant="secondary"
+            disabled={!enabled}
+            aria-disabled={enabled && !actionable ? true : undefined}
+            aria-busy={busy || undefined}
+            aria-label={accessibleName}
+            onClick={() => actionable && onSpin?.()}
+          >
+            {buttonLabel}
+          </Button>
+        )}
       </div>
     </li>
   );

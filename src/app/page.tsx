@@ -39,8 +39,8 @@ export default function HomePage() {
             </h1>
             <p className="mt-6 max-w-[46ch] text-lg text-ink-muted sm:text-xl">
               {wheels.length} wheels decide your character&apos;s alignment, stats, powers, weapon
-              and companion. Hero or villain, legend or liability: you won&apos;t know until the
-              last wheel stops.
+              and companion. Hero, villain or antihero, legend or liability: you won&apos;t know
+              until the last wheel stops.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <ButtonLink href="/spin" size="lg">

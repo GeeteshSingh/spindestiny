@@ -12,7 +12,8 @@ export const STAT_IDS = [
   "luck",
 ] as const;
 export const TRAIT_WHEEL_IDS = ["power", "ability", "weapon", "companion"] as const;
-export const ALIGNMENT_IDS = ["hero", "villain"] as const;
+/** Every alignment any rules version may declare. v1: hero, villain. v2 adds antihero. */
+export const ALIGNMENT_IDS = ["hero", "villain", "antihero"] as const;
 export const TIER_IDS = ["common", "uncommon", "rare", "legendary"] as const;
 export const RARITY_IDS = ["common", "uncommon", "rare", "epic", "legendary"] as const;
 
@@ -47,7 +48,7 @@ const baseRulesSchema = z.strictObject({
   version: z.number().int().positive(),
   stats: z.array(z.enum(STAT_IDS)).length(STAT_IDS.length),
   statBands: z.array(statBandSchema).min(1),
-  alignments: z.array(alignmentSchema).length(ALIGNMENT_IDS.length),
+  alignments: z.array(alignmentSchema).min(2).max(ALIGNMENT_IDS.length),
   tiers: z.array(tierSchema).length(TIER_IDS.length),
   traitWheels: z.array(traitWheelSchema).length(TRAIT_WHEEL_IDS.length),
   rarities: z.array(raritySchema).length(RARITY_IDS.length),
@@ -109,6 +110,9 @@ export const gameRulesSchema = baseRulesSchema.superRefine((rules, ctx) => {
 
   for (const dupe of duplicates(rules.alignments.map((a) => a.id)))
     issue(`duplicate alignment "${dupe}"`, ["alignments"]);
+  const alignmentIds = rules.alignments.map((a) => a.id);
+  if (!alignmentIds.includes("hero") || !alignmentIds.includes("villain"))
+    issue("alignments must include hero and villain", ["alignments"]);
   if (sum(rules.alignments.map((a) => a.weight)) !== WEIGHT_TOTAL)
     issue(`alignment weights must sum to ${WEIGHT_TOTAL}`, ["alignments"]);
 

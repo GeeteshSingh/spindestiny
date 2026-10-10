@@ -1,23 +1,36 @@
-import { Crown, Skull } from "lucide-react";
+import { Crown, Skull, Swords } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-export type Alignment = "hero" | "villain";
+export type Alignment = "hero" | "villain" | "antihero";
+
+const alignmentStyles: Record<Alignment, { icon: typeof Crown; label: string; tone: string }> = {
+  hero: { icon: Crown, label: "Hero", tone: "border-hero/50 bg-hero-soft text-hero" },
+  villain: {
+    icon: Skull,
+    label: "Villain",
+    tone: "border-villain/50 bg-villain-soft text-villain",
+  },
+  // Neutral tone from the existing palette (gold is reserved for rarity); the icon and
+  // the text label carry the meaning.
+  antihero: {
+    icon: Swords,
+    label: "Antihero",
+    tone: "border-line-strong bg-surface-raised text-ink",
+  },
+};
 
 export function AlignmentBadge({ alignment }: { alignment: Alignment }) {
-  const isHero = alignment === "hero";
-  const Icon = isHero ? Crown : Skull;
+  const { icon: Icon, label, tone } = alignmentStyles[alignment];
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold",
-        isHero
-          ? "border-hero/50 bg-hero-soft text-hero"
-          : "border-villain/50 bg-villain-soft text-villain"
+        tone
       )}
     >
       <Icon aria-hidden className="size-4" />
-      {isHero ? "Hero" : "Villain"}
+      {label}
     </span>
   );
 }

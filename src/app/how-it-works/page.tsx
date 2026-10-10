@@ -69,10 +69,12 @@ export default function HowItWorksPage() {
 
       <h2>Sharing and leaderboards</h2>
       <p>
-        Each character gets a public page you can share. Characters appear on the{" "}
-        <Link href="/leaderboards">combined leaderboard</Link> and on either the{" "}
-        <Link href="/leaderboards/heroes">hero</Link> or{" "}
-        <Link href="/leaderboards/villains">villain</Link> leaderboard, depending on alignment.
+        Each character gets a public page you can share. Every character appears on the{" "}
+        <Link href="/leaderboards">combined leaderboard</Link>. Heroes also appear on the{" "}
+        <Link href="/leaderboards/heroes">hero</Link> leaderboard and villains on the{" "}
+        <Link href="/leaderboards/villains">villain</Link> leaderboard. Antiheroes appear on the
+        combined leaderboard only. An antihero chooses to save or destroy mankind before the
+        character is finished; that choice is part of the story and never changes the score.
         Character names that break the rules can be removed by moderators.
       </p>
 

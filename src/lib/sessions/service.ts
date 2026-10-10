@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { Prisma, type Character, type GenerationSession, type PrismaClient } from "@prisma/client";
+import { toDbAlignment, toDbPath, type AntiheroPathId } from "@/lib/characters/alignment";
 import { generateCharacter } from "@/lib/generation/generate";
+import { rulesForVersion } from "@/lib/generation/rules";
 import type { RandomSource } from "@/lib/generation/random";
 import type { GameRules } from "@/lib/generation/rules-schema";
 import { admit, type LimitDecision, type LimitWindow } from "@/lib/rate-limit/limiter";
@@ -15,12 +17,30 @@ import {
 } from "./crypto";
 import {
   allWheelIds,
+  awaitingChoice,
+  revealOrder,
   toSessionView,
   wheelResult,
   type SessionView,
   type WheelId,
   type WheelResult,
 } from "./view";
+import { logError } from "@/lib/server/log";
+import {
+  appendEvents,
+  characterRevealedEvent,
+  pathEvent,
+  revealEvent,
+  startedEvent,
+  EVENT_VERSION,
+} from "@/lib/reels/events";
+
+export type SessionAttribution = {
+  source: string;
+  medium: string;
+  campaign: string | null;
+  country: string | null;
+};
 
 export const RESUME_WINDOW_MS = 7 * 24 * 60 * 60 * 1000; // approved: 7 days
 export const RETENTION_AFTER_EXPIRY_MS = 30 * 24 * 60 * 60 * 1000; // approved: 30 days
@@ -34,6 +54,7 @@ export type ServiceDeps = {
   rateLimitStore: RateLimitStore;
   now: () => Date;
   rng: RandomSource;
+  /** Rules for new characters. Existing characters use their own `rulesVersion`. */
   rules: GameRules;
 };
 
@@ -50,6 +71,7 @@ export type StartResult =
 
 export type RevealResult =
   | { outcome: "ok"; view: SessionView; result: WheelResult }
+  | { outcome: "out_of_order" }
   | { outcome: "not_found" }
   | { outcome: "expired" }
   | { outcome: "rate_limited"; retryAfterSeconds: number };
@@ -60,13 +82,31 @@ export type CompleteResult =
   | { outcome: "expired" }
   | { outcome: "rate_limited"; retryAfterSeconds: number };
 
+export type ChoiceResult =
+  | { outcome: "ok"; view: SessionView }
+  | { outcome: "choice_locked" }
+  | { outcome: "choice_unavailable" }
+  | { outcome: "not_found" }
+  | { outcome: "expired" }
+  | { outcome: "rate_limited"; retryAfterSeconds: number };
+
+/**
+ * The rules a character was generated with. Unfinished sessions keep their original
+ * version (ADR-026): a v1 session started before rules v2 finishes under v1.
+ */
+function rulesOf(deps: ServiceDeps, character: Character): GameRules {
+  return character.rulesVersion === deps.rules.version
+    ? deps.rules
+    : rulesForVersion(character.rulesVersion);
+}
+
 function isPastExpiry(session: GenerationSession, now: Date) {
   return now.getTime() >= session.expiresAt.getTime();
 }
 
 function view(deps: ServiceDeps, session: SessionWithCharacter): SessionView {
   if (!session.character) throw new Error("Session has no character");
-  return toSessionView(deps.rules, session, session.character);
+  return toSessionView(rulesOf(deps, session.character), session, session.character);
 }
 
 /**
@@ -83,7 +123,7 @@ async function guardedAdmit(
   try {
     return await admit(deps.rateLimitStore, bucket, windows, member, deps.now().getTime());
   } catch (error) {
-    console.error("rate_limit_store_error", { message: (error as Error).message });
+    logError("rate_limit_store_error", {}, error);
     return { allowed: true };
   }
 }
@@ -132,7 +172,13 @@ function newSessionWindows(config: ServerConfig): LimitWindow[] {
  */
 export async function startSession(
   deps: ServiceDeps,
-  input: { cookieToken?: string; idempotencyKey: string; ip: string }
+  input: {
+    cookieToken?: string;
+    idempotencyKey: string;
+    ip: string;
+    /** Owner analytics (ADR-035): stored with a new session only; never affects the game. */
+    attribution?: SessionAttribution | null;
+  }
 ): Promise<StartResult> {
   const current = await findByToken(deps, input.cookieToken);
   if (current?.status === "OPEN") {
@@ -175,6 +221,8 @@ export async function startSession(
   const generated = generateCharacter(deps.rules, deps.rng);
 
   for (let attempt = 0; attempt < MAX_ID_ATTEMPTS; attempt++) {
+    const characterId = generatePublicId(deps.rng);
+    const started = startedEvent(generated.name, generated.rulesHash);
     try {
       const session = await deps.db.generationSession.create({
         data: {
@@ -182,11 +230,26 @@ export async function startSession(
           idempotencyKey: keyHash,
           createdAt: now,
           expiresAt,
+          ...(input.attribution ?? {}),
+          // First authoritative event (Phase 12), written atomically with the session.
+          events: {
+            create: {
+              seq: 1,
+              type: started.type,
+              version: EVENT_VERSION,
+              offsetMs: BigInt(0),
+              outcome: started.outcome,
+              characterId,
+              rulesVersion: generated.rulesVersion,
+              dedupeKey: started.dedupeKey,
+              createdAt: now,
+            },
+          },
           character: {
             create: {
-              id: generatePublicId(deps.rng),
+              id: characterId,
               name: generated.name,
-              alignment: generated.alignment === "hero" ? "HERO" : "VILLAIN",
+              alignment: toDbAlignment(generated.alignment),
               ...generated.stats,
               powerId: generated.traits.power.optionId,
               abilityId: generated.traits.ability.optionId,
@@ -225,17 +288,30 @@ export async function getSession(
   return session ? view(deps, session) : null;
 }
 
+type Rejection = "out_of_order" | "choice_locked" | "choice_unavailable";
+type Rejected =
+  { outcome: "out_of_order" } | { outcome: "choice_locked" } | { outcome: "choice_unavailable" };
+const rejected = (reason: Rejection) => ({ outcome: reason }) as Rejected;
+
+type Mutation = (
+  revealed: string[],
+  character: Character,
+  rules: GameRules
+) => { revealed: string[]; antiheroPath?: AntiheroPathId } | { reject: Rejection };
+
 /**
- * Locks the session row, applies `reveal` to its revealed list, and completes the
- * character when every wheel is revealed. Serialised per session by FOR UPDATE, so
- * concurrent requests can't double-complete or lose a reveal.
+ * Locks the session row, applies `mutate` (new revealed list and, for Antiheroes, the
+ * chosen path), and completes the character once every wheel is revealed and no choice
+ * is pending. Serialised per session by FOR UPDATE, so concurrent requests can't
+ * double-complete, lose a reveal or record two different choices.
  */
-async function mutateRevealed(
+async function mutateSession(
   deps: ServiceDeps,
   token: string | undefined,
-  reveal: (revealed: string[]) => string[]
+  mutate: Mutation
 ): Promise<
   | { outcome: "ok"; session: SessionWithCharacter }
+  | Rejected
   | { outcome: "not_found" }
   | { outcome: "expired" }
   | { outcome: "rate_limited"; retryAfterSeconds: number }
@@ -252,34 +328,64 @@ async function mutateRevealed(
   if (found.status === "EXPIRED") return { outcome: "expired" };
 
   const now = deps.now();
-  const total = allWheelIds(deps.rules).length;
   return deps.db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM "GenerationSession" WHERE id = ${found.id}::uuid FOR UPDATE`;
     const session = await tx.generationSession.findUniqueOrThrow({
       where: { id: found.id },
       include: { character: true },
     });
-    if (session.status === "COMPLETED") return { outcome: "ok" as const, session };
+    if (session.status === "COMPLETED") {
+      // Still answer choice requests for what was recorded (idempotent replay / conflict).
+      const replay = mutate(
+        session.revealed,
+        session.character!,
+        rulesOf(deps, session.character!)
+      );
+      if ("reject" in replay && replay.reject !== "out_of_order") return rejected(replay.reject);
+      return { outcome: "ok" as const, session };
+    }
     if (session.status === "EXPIRED" || isPastExpiry(session, now)) {
       await tx.generationSession.update({ where: { id: session.id }, data: { status: "EXPIRED" } });
       return { outcome: "expired" as const };
     }
 
-    const revealed = reveal(session.revealed);
-    if (revealed.length === total) {
+    const character = session.character!;
+    const rules = rulesOf(deps, character);
+    const change = mutate(session.revealed, character, rules);
+    if ("reject" in change) return rejected(change.reject);
+    const { revealed } = change;
+    const path = change.antiheroPath ? toDbPath(change.antiheroPath) : character.antiheroPath;
+    const allRevealed = allWheelIds(rules).every((id) => revealed.includes(id));
+    const complete =
+      allRevealed && !awaitingChoice(rules, revealed, { ...character, antiheroPath: path });
+
+    // Authoritative event log (Phase 12): one event per new fact, same transaction.
+    const events = revealed
+      .filter((id) => !session.revealed.includes(id))
+      .map((id) => revealEvent(rules, character, id as WheelId));
+    if (path !== character.antiheroPath && change.antiheroPath)
+      events.push(pathEvent(change.antiheroPath));
+    if (complete)
+      events.push(
+        characterRevealedEvent(rules, { ...character, antiheroPath: path, completedAt: now })
+      );
+    await appendEvents(tx, session, character, now, events);
+
+    if (complete) {
       const updated = await tx.generationSession.update({
         where: { id: session.id },
         data: {
           revealed,
           status: "COMPLETED",
           completedAt: now,
-          character: { update: { completedAt: now } },
+          character: { update: { completedAt: now, antiheroPath: path } },
         },
         include: { character: true },
       });
       return { outcome: "ok" as const, session: updated };
     }
-    if (revealed.length === session.revealed.length) return { outcome: "ok" as const, session };
+    if (revealed.length === session.revealed.length && path === character.antiheroPath)
+      return { outcome: "ok" as const, session };
     const updated = await tx.generationSession.update({
       where: { id: session.id },
       data: { revealed },
@@ -294,28 +400,70 @@ export async function revealWheel(
   token: string | undefined,
   wheel: WheelId
 ): Promise<RevealResult> {
-  const result = await mutateRevealed(deps, token, (revealed) =>
-    revealed.includes(wheel) ? revealed : [...revealed, wheel]
-  );
+  const result = await mutateSession(deps, token, (revealed, _character, rules) => {
+    if (revealed.includes(wheel)) return { revealed }; // repeat: same stored value
+    // Rules v2+: strict reveal order, alignment last (ADR-026). v1 sessions keep their
+    // original any-order behaviour.
+    if (rules.version >= 2) {
+      const order = revealOrder(rules);
+      if (order.slice(0, order.indexOf(wheel)).some((id) => !revealed.includes(id)))
+        return { reject: "out_of_order" };
+    }
+    return { revealed: [...revealed, wheel] };
+  });
+  if (result.outcome === "choice_locked" || result.outcome === "choice_unavailable")
+    throw new Error("A reveal never records a choice"); // the mutation above can't return these
   if (result.outcome !== "ok") return result;
+  const character = result.session.character!;
   return {
     outcome: "ok",
     view: view(deps, result.session),
-    result: wheelResult(deps.rules, result.session.character!, wheel),
+    result: wheelResult(rulesOf(deps, character), character, wheel),
   };
 }
 
-/** Reveals every remaining wheel (canonical order) and completes the character. */
+/**
+ * Reveals every remaining wheel in reveal order ("Skip to the end") and completes the
+ * character, unless an Antihero still has to choose a path.
+ */
 export async function completeSession(
   deps: ServiceDeps,
   token: string | undefined
 ): Promise<CompleteResult> {
-  const all = allWheelIds(deps.rules);
-  const result = await mutateRevealed(deps, token, (revealed) => [
-    ...revealed,
-    ...all.filter((id) => !revealed.includes(id)),
-  ]);
-  return result.outcome === "ok" ? { outcome: "ok", view: view(deps, result.session) } : result;
+  const result = await mutateSession(deps, token, (revealed, _character, rules) => ({
+    revealed: [...revealed, ...revealOrder(rules).filter((id) => !revealed.includes(id))],
+  }));
+  if (result.outcome === "ok") return { outcome: "ok", view: view(deps, result.session) };
+  if (
+    "retryAfterSeconds" in result ||
+    result.outcome === "not_found" ||
+    result.outcome === "expired"
+  )
+    return result;
+  throw new Error("Skipping to the end never rejects"); // the mutation above can't
+}
+
+/**
+ * Records an Antihero's path and completes the character (ADR-026). Permanent:
+ * repeating the recorded path is idempotent, a different path is rejected.
+ * Only for Antiheroes whose wheels are all revealed.
+ */
+export async function chooseAntiheroPath(
+  deps: ServiceDeps,
+  token: string | undefined,
+  path: AntiheroPathId
+): Promise<ChoiceResult> {
+  const result = await mutateSession(deps, token, (revealed, character, rules) => {
+    if (character.alignment !== "ANTIHERO") return { reject: "choice_unavailable" };
+    if (character.antiheroPath !== null)
+      return character.antiheroPath === toDbPath(path) ? { revealed } : { reject: "choice_locked" };
+    if (!allWheelIds(rules).every((id) => revealed.includes(id)))
+      return { reject: "choice_unavailable" };
+    return { revealed, antiheroPath: path };
+  });
+  if (result.outcome === "ok") return { outcome: "ok", view: view(deps, result.session) };
+  if (result.outcome === "out_of_order") return { outcome: "choice_unavailable" };
+  return result;
 }
 
 /**

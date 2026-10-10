@@ -16,6 +16,14 @@ datasource db {
 enum Alignment {
   HERO
   VILLAIN
+  /// Rules v2 and later (ADR-026). Listed on the all-characters board only.
+  ANTIHERO
+}
+
+/// The player's choice for an Antihero (ADR-026). Never affects score or rank.
+enum AntiheroPath {
+  SAVE
+  DESTROY
 }
 
 enum Rarity {
@@ -44,16 +52,24 @@ model GenerationSession {
   /// createdAt + 7 days (approved resumption window).
   expiresAt      DateTime
   completedAt    DateTime?
+  /// Owner analytics (ADR-035), only when analytics is enabled: where this visit came
+  /// from (referrer domain or utm_source), utm_medium, utm_campaign and the platform's
+  /// country code. No IP, user agent or visitor id. Cleared after the retention period.
+  source         String?
+  medium         String?
+  campaign       String?
+  country        String?
   character      Character?
+  events         SpinEvent[]
 
   @@index([status, expiresAt])
 }
 
 model Character {
   /// Public id: exactly 12 lowercase base36 characters (CHECK constraint).
-  id           String            @id
-  sessionId    String            @unique @db.Uuid
-  session      GenerationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  id           String             @id
+  sessionId    String             @unique @db.Uuid
+  session      GenerationSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   name         String
   alignment    Alignment
   strength     Int
@@ -73,14 +89,301 @@ model Character {
   rarity       Rarity
   rulesVersion Int
   rulesHash    String
-  season       Int               @default(1)
+  season       Int                @default(1)
   /// Generation time. Leaderboard tie-break: score DESC, createdAt ASC, id ASC.
-  createdAt    DateTime          @default(now())
+  createdAt    DateTime           @default(now())
   /// Null until every wheel is revealed. Only decides public eligibility, never order.
   completedAt  DateTime?
   /// Set by moderation (Phase 6).
   hiddenAt     DateTime?
+  /// Antiheroes only; chosen by the player, permanent, required before completion (CHECK).
+  antiheroPath AntiheroPath?
+  reports      ModerationReport[]
+  reelRenders  ReelRender[]
+  publications Publication[]
 
   @@index([season, score(sort: Desc), createdAt, id], map: "character_board_all", where: raw("\"completedAt\" IS NOT NULL AND \"hiddenAt\" IS NULL"))
   @@index([season, alignment, score(sort: Desc), createdAt, id], map: "character_board_side", where: raw("\"completedAt\" IS NOT NULL AND \"hiddenAt\" IS NULL"))
+}
+
+// ---------------------------------------------------------------------------
+// Phase 6: admin (ADR-027). First-party admin sessions; no visitor accounts.
+// ---------------------------------------------------------------------------
+
+enum AdminRole {
+  ADMIN
+}
+
+model AdminUser {
+  id           String         @id @default(uuid()) @db.Uuid
+  /// Stored lower-case.
+  email        String         @unique
+  /// "scrypt$N$r$p$salt$hash" (Node's built-in scrypt). Never the password.
+  passwordHash String
+  role         AdminRole      @default(ADMIN)
+  failedLogins Int            @default(0)
+  /// Set after repeated failed logins; sign-in is refused until then.
+  lockedUntil  DateTime?
+  disabledAt   DateTime?
+  createdAt    DateTime       @default(now())
+  sessions     AdminSession[]
+}
+
+model AdminSession {
+  id        String    @id @default(uuid()) @db.Uuid
+  /// SHA-256 of the admin cookie token. The raw token is never stored.
+  tokenHash String    @unique
+  adminId   String    @db.Uuid
+  admin     AdminUser @relation(fields: [adminId], references: [id], onDelete: Cascade)
+  createdAt DateTime  @default(now())
+  expiresAt DateTime
+  revokedAt DateTime?
+
+  @@index([adminId])
+}
+
+enum ReportReason {
+  OFFENSIVE
+  SPAM
+  OTHER
+}
+
+enum ReportStatus {
+  OPEN
+  DISMISSED
+  ACTIONED
+}
+
+/// A visitor's report about a public character. No reporter identity or free text.
+model ModerationReport {
+  id           String       @id @default(uuid()) @db.Uuid
+  characterId  String
+  character    Character    @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  reason       ReportReason
+  status       ReportStatus @default(OPEN)
+  createdAt    DateTime     @default(now())
+  resolvedAt   DateTime?
+  resolvedById String?      @db.Uuid
+
+  @@index([status, createdAt])
+  @@index([characterId])
+}
+
+/// Insert-only log of admin actions (UPDATE/DELETE blocked by a database trigger).
+model AuditEvent {
+  id         String   @id @default(uuid()) @db.Uuid
+  /// Null when no admin is identified (e.g. a failed sign-in for an unknown email).
+  adminId    String?  @db.Uuid
+  action     String
+  targetType String?
+  targetId   String?
+  details    Json     @default("{}")
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 7: consent evidence. Minimal: no IP, no user id, no cookie value.
+// ---------------------------------------------------------------------------
+
+/// A visitor's choice for optional categories, with the cookie-policy version shown.
+model ConsentRecord {
+  id            String   @id @default(uuid()) @db.Uuid
+  policyVersion Int
+  advertising   Boolean
+  createdAt     DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 12: authoritative spin events and reel renders (ADR-031).
+// ---------------------------------------------------------------------------
+
+enum SpinEventType {
+  GENERATION_STARTED
+  ATTRIBUTE_REVEALED
+  ANTIHERO_PATH_CHOSEN
+  CHARACTER_REVEALED
+  CHARACTER_REACTION_SELECTED
+  VIDEO_RENDER_REQUESTED
+  VIDEO_RENDER_COMPLETED
+  VIDEO_RENDER_FAILED
+}
+
+/// Insert-only, ordered log of what the server decided for a session (UPDATE blocked by a
+/// trigger). Written in the same transaction as the change it records. No visitor data:
+/// no IP, token, user agent or cookie. Deleted with its session (retention).
+model SpinEvent {
+  id           String            @id @default(uuid()) @db.Uuid
+  sessionId    String            @db.Uuid
+  session      GenerationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// 1, 2, 3… per session, without gaps (assigned under the session row lock).
+  seq          Int
+  type         SpinEventType
+  /// Payload schema version of this event.
+  version      Int               @default(1)
+  /// Milliseconds since the session started (BigInt: render events can come months later).
+  offsetMs     BigInt
+  wheel        String?
+  outcome      Json              @default("{}")
+  characterId  String
+  rulesVersion Int
+  /// Idempotency: the same fact can't be recorded twice for a session.
+  dedupeKey    String
+  createdAt    DateTime          @default(now())
+
+  @@unique([sessionId, seq])
+  @@unique([sessionId, dedupeKey])
+  @@index([characterId])
+}
+
+enum ReelRenderStatus {
+  QUEUED
+  RENDERING
+  SUCCEEDED
+  FAILED
+  CANCELLED
+  /// The video file was deleted by the retention policy; the row stays as history.
+  EXPIRED
+}
+
+/// A request to turn one completed character into a vertical video. At most one per
+/// character and template version, so duplicate requests can't create duplicate jobs.
+model ReelRender {
+  id              String           @id @default(uuid()) @db.Uuid
+  characterId     String
+  character       Character        @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  templateVersion Int
+  status          ReelRenderStatus @default(QUEUED)
+  /// The frozen composition input, built from the event log when the render was requested.
+  script          Json
+  /// Reaction template ids used in `script` (selection history and cooldown).
+  reactionIds     String[]         @default([])
+  /// Incremented each time the job is (re)queued.
+  requestCount    Int              @default(1)
+  /// Render attempts since the last (re)queue.
+  attempts        Int              @default(0)
+  maxAttempts     Int              @default(3)
+  /// A worker owns a RENDERING job until then; afterwards another worker may take it over.
+  leaseUntil      DateTime?
+  storageKey      String?
+  videoUrl        String?
+  sizeBytes       Int?
+  durationMs      Int?
+  failureReason   String?
+  /// Rendered, within the platform limits, and the character is still public.
+  eligible        Boolean          @default(false)
+  publication     Publication?
+  requestedById   String?          @db.Uuid
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+  renderedAt      DateTime?
+  expiredAt       DateTime?
+
+  @@unique([characterId, templateVersion])
+  @@index([status, createdAt])
+}
+
+// ---------------------------------------------------------------------------
+// Phase 13: reel selection and publishing (ADR-032).
+// ---------------------------------------------------------------------------
+
+enum PublishingMode {
+  /// Videos are made for download only; nothing is queued or published.
+  MANUAL
+  /// Selected videos wait for an administrator's approval (default).
+  APPROVAL_REQUIRED
+  /// Selected videos above the threshold are approved automatically. Needs explicit,
+  /// confirmed enabling after a verified end-to-end publication.
+  AUTO_PUBLISH
+}
+
+/// Singleton (id = 1). Changes are audited.
+model PublishingSettings {
+  id                    Int            @id @default(1)
+  mode                  PublishingMode @default(APPROVAL_REQUIRED)
+  /// Reels published per rolling 24 hours (Instagram allows 100).
+  dailyLimit            Int            @default(1)
+  /// Candidates below this selection score are never queued.
+  minSelectionScore     Int            @default(40)
+  /// Renders requested automatically per day for the best new characters (0 = off).
+  autoRenderPerDay      Int            @default(0)
+  /// Set when publishing stops itself (e.g. invalid token); cleared by an admin.
+  pausedAt              DateTime?
+  pausedReason          String?
+  /// Last successful credential check against the Instagram API.
+  credentialsVerifiedAt DateTime?
+  /// Admin overrides for the reel reaction thresholds (Phase 14); null = the defaults.
+  reactionThresholds    Json?
+  updatedAt             DateTime       @updatedAt
+  updatedById           String?        @db.Uuid
+}
+
+enum PublicationStatus {
+  PENDING_REVIEW
+  APPROVED
+  /// Creating the Instagram container.
+  UPLOAD_PENDING
+  /// Instagram is processing the video.
+  PROCESSING
+  PUBLISHED
+  REJECTED
+  FAILED
+  CANCELLED
+}
+
+/// One attempt to publish one rendered reel. At most one per video, and at most one
+/// active-or-published per character (partial unique index), so the same content can't
+/// be published twice.
+model Publication {
+  id               String            @id @default(uuid()) @db.Uuid
+  renderId         String            @unique @db.Uuid
+  render           ReelRender        @relation(fields: [renderId], references: [id], onDelete: Restrict)
+  characterId      String
+  character        Character         @relation(fields: [characterId], references: [id], onDelete: Cascade)
+  status           PublicationStatus @default(PENDING_REVIEW)
+  selectionScore   Int
+  selectionReasons String[]          @default([])
+  caption          String
+  attempts         Int               @default(0)
+  nextAttemptAt    DateTime?
+  leaseUntil       DateTime?
+  /// Instagram media container id (created per upload attempt).
+  containerId      String?
+  /// When the current container was created (processing timeout).
+  containerAt      DateTime?
+  /// Instagram media id, recorded only from the API's publish response.
+  mediaId          String?
+  permalink        String?
+  lastError        String?
+  approvedById     String?           @db.Uuid
+  approvedAt       DateTime?
+  reviewedAt       DateTime?
+  publishedAt      DateTime?
+  createdAt        DateTime          @default(now())
+  updatedAt        DateTime          @updatedAt
+
+  @@unique([characterId], map: "Publication_character_active_key", where: raw("(status = ANY (ARRAY['APPROVED'::\"PublicationStatus\", 'UPLOAD_PENDING'::\"PublicationStatus\", 'PROCESSING'::\"PublicationStatus\", 'PUBLISHED'::\"PublicationStatus\"]))"))
+  @@index([status, nextAttemptAt])
+}
+
+// ---------------------------------------------------------------------------
+// Owner analytics (ADR-035): aggregate daily counters only. No IP, user agent,
+// cookie, visitor id or event-level page-view log.
+// ---------------------------------------------------------------------------
+
+/// One counter per (UTC day, dimension, key), e.g. (2026-10-18, "referrer", "instagram.com").
+model AnalyticsDaily {
+  day       DateTime @db.Date
+  /// total | page | landing | referrer | source | country | device | utm_source | utm_medium | utm_campaign | event
+  dimension String
+  key       String
+  /// Page views (or event count for dimension "event").
+  views     Int      @default(0)
+  /// Visits: page views that started a visit (arrived from outside the site or directly).
+  entries   Int      @default(0)
+
+  @@id([day, dimension, key])
 }

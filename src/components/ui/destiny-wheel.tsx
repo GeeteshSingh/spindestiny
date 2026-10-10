@@ -14,13 +14,22 @@ const polar = (radius: number, angle: number) => polarPoint(C, C, radius, angle)
  * Decorative wheel made of one segment per attribute wheel.
  * Purely illustrative — it never shows or implies an outcome.
  */
-export function DestinyWheel({ className, drift = true }: { className?: string; drift?: boolean }) {
+export function DestinyWheel({
+  className,
+  drift = true,
+  wheelClassName,
+}: {
+  className?: string;
+  drift?: boolean;
+  /** Classes for the rotating wheel only (the pointer stays fixed), e.g. a roulette spin. */
+  wheelClassName?: string;
+}) {
   const step = 360 / wheels.length;
   return (
     <div aria-hidden className={cn("relative aspect-square", className)}>
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
-        className={cn("size-full", drift && "motion-safe:animate-wheel-drift")}
+        className={cn("size-full", drift && "motion-safe:animate-wheel-drift", wheelClassName)}
       >
         <defs>
           <radialGradient id="dw-hub" cx="50%" cy="50%" r="50%">

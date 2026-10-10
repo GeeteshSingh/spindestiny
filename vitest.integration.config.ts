@@ -1,3 +1,4 @@
+import react from "@vitejs/plugin-react";
 import { defineConfig } from "vitest/config";
 
 // Integration tests run against a real PostgreSQL server (TEST_DATABASE_URL).
@@ -8,6 +9,8 @@ import { defineConfig } from "vitest/config";
 process.env.TZ = "Asia/Kolkata";
 
 export default defineConfig({
+  // JSX support: the reel pipeline test renders the video frames (Phase 15).
+  plugins: [react()],
   test: {
     environment: "node",
     include: ["tests/integration/**/*.test.ts"],

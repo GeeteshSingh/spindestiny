@@ -362,3 +362,294 @@ Values are read from server configuration with these defaults, validated at star
 - **Caching:** all public data pages are dynamic per request; no CDN caching was added (moderation in Phase 6 must be able to hide a character immediately). Revisit with real traffic (Phase 8).
 
 **Known costs (measured on 50,000 rows, `EXPLAIN ANALYZE`):** first pages use the partial indexes (index-only scan, ≈0.05 ms). A cursor 25,000 rows deep still uses the index but applies the expanded OR predicate as a filter (≈11 ms; ADR-021 limitation). Rank counts are O(rank): the planner picks a sequential scan for deep ranks on the combined board (≈13 ms) and the indexes when selective. Acceptable for the MVP; recorded for the Phase 8 performance pass.
+
+---
+
+## ADR-026: Antihero alignment, rules version 2 and reveal order (Phase 4 Amendment A)
+
+**Date:** 2026-10-10
+**Status:** Accepted 2026-10-10. The owner approved the amendment with **Option A** (rules v2 in season 1, an explicit exception to the `GAME_RULES.md` season clause). Implemented; see `TEST_REPORT.md`, Phase 4 Amendment A.
+
+**Context:** The automated roulette (see `IMPLEMENTATION_PLAN.md`, Phase 4 Amendment A) adds a third alignment with new odds, a fixed reveal order with alignment last, and a player choice for Antiheroes. Alignment weights are part of the rules hash, and `GAME_RULES.md` ("Changing the rules") requires any change to odds to be proposed with a new season or a separate leaderboard.
+
+**Proposal:**
+
+- **Rules version 2** = version 1 with alignments Hero 4,000 / Villain 4,000 / Antihero 2,000 (of 10,000). Stat bands, trait pools, tiers, bonuses, the score formula, rarity thresholds and names are unchanged; alignment never affects the score. Only new sessions use v2. `rules-v1.ts` and its hash (`562b54ee…3206`) stay locked and unchanged. Existing characters keep `rulesVersion` 1 and are never changed, rescored or reranked. **Unfinished sessions keep their original rules version** (resolved per character from the stored `rulesVersion`): sessions open at deployment finish under v1, as Hero or Villain only. (Owner-confirmed.)
+- **Season: open, owner decision required.** The "Changing the rules" clause in `GAME_RULES.md` (new season or separate leaderboard for changed odds) is **not overridden**. Two options:
+  - **Option A, recommended (least disruptive), a proposed exception needing explicit approval:** v2 in season 1. The all-characters ranking depends only on score, whose distribution is identical in v1 and v2. Side boards stay score-ranked within one alignment; Hero and Villain arrivals drop from 50% to 40% each, with no score effect.
+  - **Option B, complies as written:** v2 starts season 2. Every leaderboard query filters on `CURRENT_SEASON`, so all existing characters would leave the boards and the home "Featured" section; their pages still resolve but show no rank. Keeping them visible needs season-archive views (new scope).
+
+  Comparison table: `IMPLEMENTATION_PLAN.md`, Phase 4 Amendment A, Decisions.
+
+- **Leaderboard membership (owner-confirmed):** Antiheroes appear on "All characters" only, never on the Hero or Villain board; there is no Antihero board. Character pages show an overall rank only. Leaderboard order, tie-breaks and scoring are unchanged; no query, index or ordering change (ADR-016, ADR-021).
+- **Antihero path:** a player decision, `SAVE` or `DESTROY`, stored in `Character.antiheroPath`, enforced by CHECK constraints (only for Antiheroes; required once an Antihero is completed). It is set through a new idempotent endpoint under the session row lock: first submission wins, the same path repeats with 200, a different path returns 409. **Assumption: permanent once confirmed.** It completes the character, which only then becomes public. It never changes stats, score, rarity or rank.
+- **Reveal order** is a server rule: stats, then traits, then alignment. An out-of-order reveal returns 409. This is the only non-additive API change; the bundled client is the only consumer.
+- **Schema migration:** two migrations (the enum value first, then the column and constraints), no backfill, existing rows valid as they are. The local dev database receives them with `npm run db:migrate`.
+
+**Alternatives considered:**
+
+- Season 2 for v2: kept as Option B above, not rejected; the owner decides.
+- Placing Antiheroes on the hero or villain board: rejected, as it silently misclassifies them.
+- A separate Antihero board: possible later, and additive.
+- Random Antihero paths: rejected, because the spec makes it a player decision.
+
+---
+
+## ADR-027: First-party admin sessions instead of NextAuth (Phase 6)
+
+**Date:** 2026-10-10
+**Status:** Accepted (owner decision 2026-10-10). Supersedes the "Auth: NextAuth v5" line in `ARCHITECTURE.md`.
+
+**Context:** The architecture named NextAuth v5 for admin sign-in, but v5 is still a pre-release (`5.0.0-beta.32`), and its credentials provider requires JWT sessions, which can't be revoked server-side before expiry. The app already has a tested pattern for opaque, hashed session tokens.
+
+**Decision:**
+
+- **Admin accounts:** `AdminUser`, with the email stored lower-case (CHECK) and the password hashed with Node's built-in scrypt (N = 2^15, r = 8, p = 1, 16-byte salt, 64-byte key; parameters stored per hash). Minimum 12 characters. Created or reset only by `npm run db:seed`; there is no sign-up.
+- **Sessions:** a 32-byte random token in the `sd_admin` cookie (HttpOnly, SameSite=Strict, Secure in production, Path=/, 8 h absolute). The database stores only its SHA-256 hash (`AdminSession`). Sign-out revokes it, and disabling an admin ends their sessions.
+- **Sign-in protection:**
+  - 5 failures lock the account for 15 minutes
+  - 10 attempts per 15 minutes per hashed IP and per hashed email (existing atomic limiter)
+  - the same 401 for an unknown email, a wrong password and a lockout
+  - a dummy hash check for unknown emails, so timing reveals nothing
+- **Authorisation:** every admin page (`requireAdmin`) and admin API validates the session in the database. `src/middleware.ts` only redirects cookie-less requests early.
+- **CSRF:** SameSite=Strict, an Origin / `Sec-Fetch-Site` check, and JSON-only bodies (415 otherwise). No token.
+- **Audit:** every admin mutation, plus sign-in, sign-out and failures, writes an `AuditEvent` in the same transaction. The table is insert-only via a database trigger.
+- **Moderation:** hide or unhide completed characters (existing `hiddenAt`). Hiding closes open reports. Visitors report public characters with a reason only (no identity, no free text), at most 5 per hour per IP.
+
+**Alternatives considered:** NextAuth v5 beta (pre-release, JWT not revocable) and NextAuth v4 (credentials provider also JWT-only, and older App Router support).
+
+---
+
+## ADR-028: Consent, contact relay and link-only UPI support (Phase 7)
+
+**Date:** 2026-10-10
+**Status:** Accepted (implementation choices within the Phase 7 scope; legal sufficiency pending counsel).
+
+**Decisions:**
+
+- **Operator details** (`OPERATOR_*`, `SUPPORT_*`, `GRIEVANCE_*`, `GOVERNING_LAW`, `POLICY_EFFECTIVE_DATE`) come from the server environment (`src/lib/server/business.ts`). Missing or invalid values are never filled in: pages show "not yet published (required before launch)", and `/admin` lists them as launch blockers.
+- **Consent categories follow what actually exists.** Strictly necessary storage (`sd_session`, `sd_admin`, `sd_consent`, and the `sd-sound` preference the user requests) needs no consent. Advertising becomes a category only when `NEXT_PUBLIC_ADS_ENABLED=true`. With nothing optional today, there's no banner, and the policy says so.
+  - When a category exists: the banner offers "Accept all" and "Reject non-essential" with identical styling, nothing is pre-ticked, and `/privacy-choices` (footer link) lets people change or withdraw at any time.
+  - Choices are stored as `ConsentRecord` (policy version, choice, time; no IP) plus the `sd_consent` cookie.
+  - `ConsentGate` renders optional content only after consent is granted.
+- **Contact form:** relayed as plain-text email via SMTP (`nodemailer`, MIT-0; the transport the existing `.env.example` planned) and never stored.
+  - Single-line fields reject CR/LF (header injection).
+  - A honeypot and 5 messages per hour per IP limit abuse.
+  - A privacy-notice acknowledgement is required; there's no marketing consent, because there's no marketing.
+  - Without SMTP settings the form isn't shown.
+- **UPI support** is a `upi://pay` link (payee and name, no amount) plus the UPI ID to copy. It's shown after a completed reveal and on the refunds page, only when both `UPI_ID` and `UPI_RECIPIENT_NAME` are valid.
+  - No server route, no success state and no ledger. The text states the recipient, that support is voluntary, that it doesn't affect gameplay, that it isn't tax-deductible, and that payments can't be verified.
+  - A QR code is deferred (it would need a new dependency).
+- **Inventory integrity:** `src/lib/legal/cookie-inventory.ts` feeds the cookie policy. A unit test checks it against the cookie and storage names used in code.
+
+---
+
+## ADR-029: Static CSP, security headers, log redaction and dependency overrides (Phase 8)
+
+**Date:** 2026-10-10
+**Status:** Accepted (implementation within Phase 8). The dev-only audit findings need owner risk acceptance.
+
+**Decisions:**
+
+- **Static CSP** from `src/lib/server/csp.ts`, applied to every route by `next.config.ts`. `script-src` includes `'unsafe-inline'` because Next.js inlines its bootstrap scripts. Nonces would force per-request rendering of every page, including static ones. Additional origins come only from configuration (`ADS_ALLOWED_ORIGINS` when ads are enabled, `MEDIA_ALLOWED_ORIGINS`), and only plain `https://` origins are accepted.
+- **HSTS and `upgrade-insecure-requests`** are sent only when `NEXT_PUBLIC_SITE_URL` is `https://…`. A local `next start` on `http://localhost` would otherwise pin HSTS to localhost and upgrade its own asset requests.
+- **Other headers:** `X-XSS-Protection: 0` (the legacy auditor is gone and can cause harm), COOP `same-origin`, a restrictive Permissions-Policy, and `poweredByHeader: false`.
+- **Logging:** all server logging goes through `logError`/`logWarning`, which redact emails, IPs, tokens and URL credentials. A test enforces this.
+- **`overrides`** for patched transitive packages: `postcss` ^8.5.29 (Next pinned 8.4.31), `mysql2` ^3.24.5 and `deepmerge-ts` ^8.0.2 (both Prisma CLI). After the change, `prisma generate`, `validate` and every migration still pass. The `braces` chain under `eslint-config-next` has no fix and remains (dev-only).
+
+---
+
+## ADR-030: Consent-gated display-ad adapter (Phase 9)
+
+**Date:** 2026-10-10
+**Status:** Accepted (implementation). No ad network is approved or configured.
+
+**Decisions:**
+
+- **Off unless fully configured.** `AdSlot` (`src/components/ads/ad-slot.tsx`) renders only when all of these hold:
+  - `NEXT_PUBLIC_ADS_ENABLED=true`
+  - `NEXT_PUBLIC_AD_SCRIPT_URL` is an https URL
+  - `NEXT_PUBLIC_AD_CLIENT` and `NEXT_PUBLIC_AD_SLOT_ID` are valid, real network-issued ids
+  - the visitor has accepted advertising (`ConsentGate`)
+
+  The script's origin must also be listed in `ADS_ALLOWED_ORIGINS` (CSP, ADR-029). Nothing is invented, and no placeholder ad is shown.
+
+- **Placement:** one display unit at the natural break after the reveal, above the completed card. It never gates the character, and there are no rewarded ads.
+- **Behaviour:** the unit is labelled "Advertisement" and reserves 250 px to limit layout shift.
+- **Failure:** if blocked, failed or not loaded within 8 s, the slot collapses once. There are no retries and no impression or revenue events.
+- **Tag format:** the unit uses the AdSense-style `<ins>` tag, the common format for this audience. Another network needs its own unit component behind the same gate.
+- **Withdrawal:** withdrawing consent reloads the page (ADR-028), so the network's script stops.
+
+---
+
+## ADR-031: Authoritative spin events and the reel render pipeline (Phase 12)
+
+**Date:** 2026-10-10
+**Status:** Accepted (implementation). Owner decisions of 2026-10-10: Remotion for rendering, Vercel Blob for storage. Rendering has not been run (it needs headless Chrome; owner's browser restriction).
+
+**Decisions:**
+
+- **Event log, not screen recording.** `SpinEvent` is an insert-only log (an UPDATE trigger blocks edits). The session service appends to it in the same transaction as each server decision: `GENERATION_STARTED` (with the session), `ATTRIBUTE_REVEALED` (one per wheel), `ANTIHERO_PATH_CHOSEN` and `CHARACTER_REVEALED`.
+  - Sequence numbers are gap-free per session, assigned under the existing session row lock.
+  - A unique `(session, dedupeKey)` makes every fact idempotent.
+  - Payloads hold game facts only: no IP, token, cookie or user agent.
+  - Spin start and stop are client animations the server never sees, so they are not recorded. A reveal is the authoritative "spin completed".
+- **Replay before render.** `replayEvents` rebuilds the character from the log alone. It checks order (v2), value ranges, trait tiers, the Antihero choice, score, rarity and the rules hash, then compares the result with the stored row. A reel is made only when both agree.
+  - Characters completed before Phase 12 have no log and get no reel. Synthesising a log for them would invent history.
+- **Reactions.** Per-wheel captions reuse the live roulette catalogue. A new deterministic engine (`src/config/reel-reactions.ts`, `src/lib/reels/reactions.ts`) picks:
+  - the hook, which is never a spoiler;
+  - up to two verdict lines from different categories.
+
+  Rules have priority, triggers, thresholds and templates. Templates used by the last 20 reels are skipped while alternatives exist. An optional `CommentaryProvider` (none configured) is limited to a 3 s timeout, 90 characters and one line, with no links, mentions or hashtags. On any failure the template line is kept.
+
+- **Frozen script.** The render job stores the complete composition input (`ReelScript`) built at request time. Re-renders are identical, and a later rules or catalogue change can't alter an existing job.
+- **Composition.** `ReelFrame` is a pure function of the script and frame number: 1080×1920, 30 fps, about 42 s (standard) or 31 s (quick), with Instagram's safe areas respected. Remotion (`remotion/`) only passes in the frame, loads the site's OFL fonts and places the generated sound effects.
+- **Jobs.** `ReelRender` is unique per (character, template version).
+  - **Worker:** a separate process (`npm run reel:worker`). It claims a job with a row lock and `SKIP LOCKED` under a 10-minute lease.
+  - **Retries:** failures retry with backoff (1, 5, 15 min) up to 3 attempts, then stay `FAILED` until an admin retries.
+  - **Fencing:** completion is fenced by the attempt number, so a worker that lost its lease or was cancelled can't record a result, and its upload is deleted.
+  - **Independence:** the website never waits on rendering.
+- **Storage.** Vercel Blob (`REEL_STORAGE=blob`), public objects at unguessable random paths, because Instagram fetches by URL (Phase 13). The videos show only already-public characters.
+  - Private Blob with presigned URLs was considered. It depends on OIDC delegation tokens and can't be verified without credentials; it can be revisited.
+  - Local disk storage (`.reels/`) is available for development, and those files are served only through the admin-only route.
+- **Eligibility:** a render is publishable only if it succeeded, the character is visible, and the video is within Instagram's limits (3 s – 15 min, ≤ 300 MB; verified 2026-10-10 from Meta's `ig-user/media` reference). Hiding a character cancels its pending renders and revokes eligibility.
+- **Retention:**
+  - unpublished videos are deleted 30 days after rendering;
+  - videos of hidden characters are deleted at the next daily run;
+  - failed and cancelled jobs are deleted after 30 days, expired rows after 180.
+
+  A storage error leaves the row for the next run.
+
+- **Dependencies:** `remotion`, `@remotion/bundler`, `@remotion/renderer` and `@remotion/google-fonts`, pinned to 4.0.534 (the Remotion Free License: individuals and companies of up to 3 people). Also `@vercel/blob` (Apache-2.0). None is imported by the website's functions (checked in the build traces).
+
+---
+
+## ADR-032: Reel selection and Instagram publishing (Phase 13)
+
+**Date:** 2026-10-10
+**Status:** Accepted (implementation). **Not connected to Instagram:** no Meta app, account or token exists yet. Every Instagram call is tested against a scripted fake only.
+
+**Decisions:**
+
+- **Independent module.** Selection runs from a daily cron (`/api/cron/reels`). Publishing steps run in the render worker, with an optional `/api/cron/publish`. Neither runs inside a visitor's request.
+- **Official API only.** The integration uses the Instagram API with Instagram Login on `graph.instagram.com` (v25.0, configurable). Flow: create a `REELS` container from the public Blob URL, poll `status_code` at most once a minute, then `media_publish`. Verified against Meta's documentation on 2026-10-10.
+  - **Permissions:** `instagram_business_basic` and `instagram_business_content_publish` only.
+  - **Token:** a long-lived token in server environment variables only (`INSTAGRAM_ACCESS_TOKEN`), sent in the `Authorization` header and never in URLs, logs or responses.
+  - **Out of scope:** no scraping, browser automation or private APIs.
+- **Modes:** `MANUAL` (download only), `APPROVAL_REQUIRED` (the default) and `AUTO_PUBLISH`.
+  - **Switching on auto-publish needs all of:** the typed phrase "enable automatic publishing"; `INSTAGRAM_PUBLISHING_ENABLED=true`; a successful credential check; at least one reel already published and confirmed through approval mode; and publishing not paused.
+  - **Switching it off** (or to `MANUAL`, or pausing) needs nothing and takes effect at the next step.
+  - **Environment gate:** with `INSTAGRAM_PUBLISHING_ENABLED` unset, no publishing call is ever made.
+- **States.** `PENDING_REVIEW → APPROVED → UPLOAD_PENDING → PROCESSING → PUBLISHED`, with `REJECTED`, `FAILED` and `CANCELLED` as end states.
+  - **Retries:** an admin can retry `FAILED`; container errors, expiries and processing timeouts (10 min) create a new container, up to 3 attempts.
+  - **Generated and rendered states:** these live on the render job (Phase 12).
+  - **Conditional changes:** every state change depends on the expected state and the step's lease, and is committed before the Instagram call it leads to.
+- **No duplicates:**
+  - one publication per video (unique `renderId`);
+  - at most one active-or-published publication per character (partial unique index);
+  - selection never re-proposes a character with any publication, including rejected ones;
+  - concurrent publisher steps are serialised by `SKIP LOCKED` leases.
+- **Accurate status.** `PUBLISHED` is recorded only from Instagram's publish response, or from the container's own `PUBLISHED` status when that response was lost. A lost response leaves the publication in `PROCESSING`; the next poll reads the container (which can publish only once). An admin can't cancel while the publisher holds the lease. If a publish succeeds after a lost lease, it's still recorded as published.
+- **Errors:**
+
+  | Error                         | Effect                                      |
+  | ----------------------------- | ------------------------------------------- |
+  | `auth` (190) and `permission` | Pause all publishing until an admin resumes |
+  | `rate_limit`                  | Wait 1 h, or 6 h for the daily limit        |
+  | `not_ready`                   | Poll again                                  |
+  | `container`                   | New container                               |
+  | `media`                       | Fail                                        |
+  | `transient`                   | Back off                                    |
+
+- **Selection.** A deterministic score (0–100) with reasons. It counts rarity, unusual-combination reactions, legendary or rare companions and powers, a specific (not fallback) verdict, the Antihero choice, extreme stats and good length, minus 15 for a reel similar to one from the past week.
+  - Only reels at or above the threshold (default 40) are queued, up to 3 × the daily limit.
+  - The daily limit defaults to 1 per rolling 24 h; the maximum is 25, against Instagram's 100.
+  - Auto-render of the best new characters is off by default.
+- **Content policy:**
+  - Only the operator's account.
+  - Videos and captions show only generated characters: no visitor input, identity or session data.
+  - Hidden characters' publications are cancelled, and an in-flight upload is cancelled before it publishes.
+  - The draft terms disclose that characters may be featured (flagged for counsel).
+- **Audit.** Every admin action is audited, along with every system transition that matters (queued, auto-approved, published, failed, cancelled, paused).
+- **Not implemented:** automatic token refresh. Long-lived tokens last 60 days; rotation is manual (runbook), and an expired token pauses publishing safely.
+
+---
+
+## ADR-033: Admin reel dashboard and configurable reaction thresholds (Phase 14)
+
+**Date:** 2026-10-10
+**Status:** Accepted (implementation). Browser checks are pending (owner restriction); verified with jsdom component tests, integration tests and an HTTP smoke test of a production build.
+
+**Decisions:**
+
+- **Pages.** `/admin/reels` and `/admin/reels/{id}`, server-rendered after `requireAdmin()` (and behind the admin middleware).
+  - **Data:** read models (`src/lib/admin/reels-dashboard.ts`) return plain data with no session ids, tokens, IPs or raw event payloads. Render events appear only as type, time and a short reason.
+  - **Actions:** every action is a button calling the existing admin APIs (same-origin JSON, signed-in admin, audited). Nothing in the UI writes to the database directly.
+- **Contents:**
+  - publishing status, with the reason it is or isn't active;
+  - credential check, and pause/resume;
+  - the review queue: video preview, download, caption, score reasons, reaction text, approve/reject/cancel;
+  - the render queue and failures: attempts, last error, retry/cancel;
+  - rendered videos: send to review;
+  - publication history: permalink, last error, retry;
+  - interesting characters: pre-render score, make reel;
+  - recent sessions, without visitor identifiers;
+  - settings: mode with typed confirmation, daily limit, threshold, auto-render, reaction thresholds and template version.
+- **Reaction thresholds** can be overridden in `PublishingSettings.reactionThresholds` (migration `20261017000000_reaction_thresholds`, one nullable column).
+  - Validation: integers in range, with weak < strong and low < high.
+  - Effect: overrides apply to reels requested afterwards; frozen scripts don't change. A stored value that fails validation falls back to the defaults.
+- **Download:** `GET /api/admin/reels/{id}/video?download=1` returns `Content-Disposition: attachment` for local files. For Blob it redirects to `?download=1`.
+- **Publishing needs a public video.** Selection, manual queueing and approval refuse videos that don't have a public `https://` URL, with an explicit message. A video on local disk can be downloaded but never sent to review. The publisher keeps its own check as a backstop.
+
+---
+
+## ADR-034: Reel pipeline safeguards and end-to-end tests (Phase 15)
+
+**Date:** 2026-10-10
+**Status:** Accepted (implementation).
+
+**Decisions:**
+
+- **Media validation before storage.** `src/lib/reels/media.ts` reads the MP4 box structure; it uses no FFmpeg and has no dependency. Before a rendered file may be stored, it requires:
+  - `ftyp` first, and `moov` before `mdat` (fast start);
+  - an H.264 or HEVC video track at 1080×1920;
+  - an AAC audio track;
+  - a duration of 3 s to 15 min and a size of at most 300 MB.
+
+  A failing file is a failed render (`invalid_media: …`). It is never uploaded and never publishable. The stored duration comes from the file, not from the renderer's claim.
+
+- **Production asset checklist.** `src/config/asset-manifest.ts` lists every file under `remotion/public/` and every Google Font the composition imports, with licence, source, approval and SHA-256.
+  - `checkAssets` / `npm run assets:check` rejects anything unlisted, unapproved, changed or missing.
+  - The render worker runs it at start and exits on failure.
+- **Leaving automatic publishing:** reels that auto-publish approved (no admin) and that haven't started uploading return to review (`APPROVED → PENDING_REVIEW`, audited). An upload already in progress continues; **pause** stops everything at once.
+- **Pet reaction:** the "pet carries the team" rule now triggers for a rare or legendary companion with weak stats (brief scenario 3).
+- **Test strategy:** the 14 brief scenarios run through the real pipeline in `tests/integration/reel-pipeline.test.ts`. Only the external edges are substituted:
+  - headless Chrome is replaced by a renderer that renders the real `ReelFrame` at key frames and writes a synthetic MP4 box structure;
+  - Vercel Blob is replaced by a recording store;
+  - Instagram is replaced by a scripted fake.
+
+  No test contacts Meta or claims an upload.
+
+---
+
+## ADR-035: First-party, cookieless owner analytics (2026-10-11)
+
+**Status:** Accepted (implementation); **off by default** (`ANALYTICS_ENABLED`). The disclosure needs your and counsel's approval before it is enabled. Details: `docs/ANALYTICS.md`.
+
+**Decisions:**
+
+- **First-party in-app analytics, not Cloudflare Web Analytics.** It needs no account or second vendor, and it can attribute spins and completions to channels using the server's own records.
+- **Aggregate only.** `AnalyticsDaily` holds (UTC day, dimension, key) counters. There is no event-level page-view log and no identifier, cookie, storage, IP, user agent or fingerprint, so there is no unique-visitor metric. "Visits" are entries (the first page of a page load arriving from outside), labelled as estimates.
+- **Game metrics from authoritative records:** spin starts from `GenerationSession`, completions from `Character.completedAt`. Nothing is double counted.
+- **Channel attribution.** The landing referrer domain and UTM tags are kept in browser memory, sent with session start, sanitised, and stored on the session (`source`, `medium`, `campaign`, `country`). Visits use the same rule via a `source` counter, so channels line up.
+- **Country** comes only from a platform header (`x-vercel-ip-country` on Vercel) or one the operator explicitly configures. Otherwise it is "unknown".
+- **Protections:**
+  - same-origin with an Origin header;
+  - Do Not Track / GPC honoured;
+  - bots excluded;
+  - 2 KB body limit and strict schema;
+  - 120 per minute per keyed IP hash;
+  - 200 distinct keys per open-ended dimension per day;
+  - always `204`, and errors never surface.
+- **Retention:** 400 days by default. Counters are deleted and session attribution cleared by the daily cron.
+- **Access:** server-rendered admin page behind middleware and `requireAdmin()`. No API exposes the report (enforced by a test).

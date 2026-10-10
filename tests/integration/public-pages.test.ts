@@ -98,6 +98,7 @@ describe("findPublicCharacter", () => {
     expect(Object.keys(character!).sort()).toEqual(
       [
         "alignment",
+        "antiheroPath",
         "completedAt",
         "createdAt",
         "id",

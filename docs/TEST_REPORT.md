@@ -208,3 +208,315 @@ Coverage highlights: the full journey (start, reveal all 11 wheels one by one, c
 - **WebKit/Safari:** blocked; Playwright WebKit needs the system library `libavif16` (`sudo apt-get install libavif16`), not installed without approval.
 - **Firefox with 4 workers:** on this machine (8 cores, ~1–3 GB free memory) Firefox runs with the default 4 workers time out in the multi-route tests (each page's axe scan or the 15-route loops take 3–6× longer under contention; idle, a Firefox axe scan takes 0.7–1.5 s). The same specs pass with 2 workers. The Phase 4 suite passed in Firefox with 4 workers; the extra load is Phase 5's heavier tests.
 - Real screen readers, real touch devices, GitHub Actions CI (Firefox is opt-in and not in CI), Upstash, social-network preview rendering (only the tags and image response were checked).
+
+## Phase 4 Amendment A — Automated roulette, Antihero, rules v2
+
+Full phase report: `docs/phase-reports/PHASE_04A_AUTOMATED_ROULETTE.md`.
+
+**Date:** 2026-10-10. Approved with Option A (rules v2 in season 1). **Browser testing was not run**, per the owner's instruction; Geetesh will test manually.
+
+| Check                        | Command                                                         | Result                                                                                                                               |
+| ---------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Whitespace                   | `git diff --check`                                              | PASS                                                                                                                                 |
+| Formatting, lint, type check | `npm run format:check`, `lint`, `typecheck`                     | PASS (exit 0, 0 lint warnings)                                                                                                       |
+| Unit + component tests       | `npm run test:run`                                              | PASS, 405/405 in 32 files, on three consecutive full runs                                                                            |
+| Database/API/Redis tests     | `TEST_DATABASE_URL=… TEST_REDIS_URL=… npm run test:integration` | PASS, 122/122 in 5 files (17 new in `roulette.test.ts`; migration list and public-field list updated)                                |
+| Production build             | `npm run build`                                                 | PASS; new route `/api/sessions/current/antihero-path`; `/spin` 19.2 kB route JS                                                      |
+| Client bundle check          | grep of `.next/static`                                          | No `PrismaClient`, `tokenHash`, `hmacSecret`, `rulesHash`, rules hash or `DATABASE_URL`                                              |
+| Browser e2e (Playwright)     | not run                                                         | **NOT RUN** (owner instruction). `spin.spec.ts` rewritten for the one-click flow; `public.spec.ts` and `interaction.spec.ts` adapted |
+
+New tests:
+
+- **Rules:** v2 is v1 plus the alignment change (fingerprint and labels compared); v1 hash still locked; exact draw boundaries 0/3999/4000/7999/8000/9999; chi-square 40/40/20 on 200,000 draws; same seed gives identical stats, traits, name and score in v1 and v2; registry resolves v1 and v2; schema requires hero and villain.
+- **Integration (real Postgres):**
+  - v2 sessions stamped with v2 and its hash in season 1
+  - out-of-order reveals return 409 and change nothing; skip reveals in order
+  - an Antihero waits for the choice: open, not public, not on any board
+  - the choice is recorded once: the same path is idempotent, a different path returns 409; 20 concurrent mixed choices record exactly one
+  - choice unavailable before all wheels, or for heroes and villains
+  - input, origin and session validation; an expired Antihero can't choose
+  - an unfinished v1 session finishes under v1 (any order, Hero or Villain, v1 hash)
+  - Antiheroes only on all-characters; public API shows the path
+  - CHECK constraints reject a path on a non-Antihero and a completed Antihero without a path
+- **Client:**
+  - every stat value 1–100 for every stat, every trait option, every alignment has a reaction; fallbacks, no repeats, deterministic
+  - audio: decelerating tick times; casino and cinematic scheduling; silent when muted; no sound before unlock; never throws when audio is missing, blocked or broken
+  - reducer: reveal order equals the server's; sequence, dwell, pause, failure pause and choice states
+  - component (jsdom):
+    - one click reveals all 11 in order with reactions and then the card
+    - a double click gives one session
+    - nothing is shown before the server answers
+    - each reel ends on the server value; sounds play, with a distinct final spin
+    - reduced motion mounts no reel
+    - works with no audio; mute and style controls
+    - Pause and Continue; Skip uses `complete` once; a failed reveal pauses and Continue retries it
+    - resume needs Continue
+    - Antihero choice: recorded once, path shown on the card, still pending after a refresh
+
+**Mutation checks** (deliberate bug, then restored):
+
+| Mutation                                                    | Tests failed  |
+| ----------------------------------------------------------- | ------------- |
+| No server order rule                                        | 1 integration |
+| Antihero completes without a choice                         | 7 integration |
+| Choice not locked                                           | 2 integration |
+| v1 sessions read with v2 rules                              | 1 integration |
+| Client reveals in the old canonical order (alignment first) | 6 component   |
+| Auto-run on resume                                          | 1 component   |
+| No double-submit guard on the choice                        | 1 component   |
+| No dwell                                                    | 2 reducer     |
+
+**Test-harness fixes (not weakened):**
+
+- Component tests read the live region with `waitFor`, and keep a button reference whose label changes after the first click.
+- The component tests that run whole sequences on real timers have an explicit 20 s budget. The first full-suite run timed out at the old 3 s wait under parallel load; with the budget, the suite passed three runs in a row.
+
+### Not verified in Phase 4 Amendment A
+
+- **Everything in a real browser** (owner instruction):
+  - how the animation and both sound styles look and sound
+  - keyboard and screen-reader behaviour, reduced motion
+  - the rendered OG image for an Antihero
+  - the updated Playwright specs
+- **Local dev database:** the two new migrations still have to be applied to it (`npx prisma migrate deploy --config prisma/config.ts`). They ran only on disposable test databases.
+- **Copy follow-up:** the How it works page still says the odds "will be published here when the generator goes live" (Phase 1 copy, out of scope).
+
+### Amendment A refinement: sound levels and spin pacing (2026-10-10)
+
+From Geetesh's manual testing: the sound was too quiet and the spins too fast. Gameplay, rules, APIs and the schema are unchanged.
+
+| Check                                       | Result                                                                                |
+| ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `git diff --check`, format, lint, typecheck | PASS (0 lint warnings)                                                                |
+| Unit + component tests                      | PASS, 414/414, on five consecutive full runs                                          |
+| Production build                            | PASS, built from an isolated copy so the running dev server's `.next` was not touched |
+| Integration tests                           | Not re-run: no server, database or API code changed                                   |
+| Browser / Playwright                        | **Not run** (owner instruction)                                                       |
+
+New and updated tests:
+
+- **Audio:**
+  - voices route through the master bus and limiter
+  - the final reveal peaks louder than a tick, and no voice peaks above 1
+  - mute sets the master to 0 and stops scheduled voices; `stopAll` stops them
+  - the easing has a gentle start and a long, slow finish
+- **Components:**
+  - spin shapes are 2.6 s and 5 s
+  - Skip mid-spin finishes at once and stops sound
+  - the final reel holds for the beat before the reveal
+  - leaving the page stops sound
+
+**Mutation checks** (each caught by 1 test): removing the final beat; Skip without stopping sound; mute without stopping scheduled voices.
+
+**Harness fix:** in two component tests, the reel's `animationend` was dispatched before its listener effect had run, which made them flaky under parallel load (2 of 4 runs failed). The tests now flush effects first.
+
+## Phase 6 — Admin, moderation and audit log
+
+**Date:** 2026-10-10. Report: `docs/phase-reports/PHASE_06_ADMIN.md`. Browser testing not run (owner instruction).
+
+| Check                                           | Command                                                         | Result                                                                                                                                                                                      |
+| ----------------------------------------------- | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lint, format                                    | `npm run lint`, `format:check`                                  | PASS (0 warnings)                                                                                                                                                                           |
+| Type check                                      | `tsc --noEmit` (app and tests)                                  | PASS. In the working tree, `.next/types` held a stale reference to the moved `src/app/admin/page.tsx` (generated output; regenerates on build or dev); a fresh copy type-checks with exit 0 |
+| Unit tests                                      | `npm run test:run`                                              | PASS, 423/423 (9 new: scrypt hashing)                                                                                                                                                       |
+| Integration                                     | `TEST_DATABASE_URL=… TEST_REDIS_URL=… npm run test:integration` | PASS, 138/138 (16 new in `admin.test.ts`; migration list updated)                                                                                                                           |
+| Production build                                | `next build` (isolated copy)                                    | PASS; admin routes dynamic; middleware 34.1 kB                                                                                                                                              |
+| HTTP check (curl, production build, no browser) | `curl` against `next start`                                     | `/admin*` → 307 `/admin/login`; `/admin/login` 200 `noindex, nofollow`; admin API without a session → 401                                                                                   |
+| Playwright `tests/e2e/admin.spec.ts`            | not run                                                         | **NOT RUN** (owner instruction)                                                                                                                                                             |
+
+## Phase 7 — Privacy, consent, legal pages, contact form, UPI
+
+**Date:** 2026-10-10. Report: `docs/phase-reports/PHASE_07_PRIVACY_LEGAL_UPI.md`. Browser testing not run.
+
+| Check                                                       | Result                                                                                                                                                                |
+| ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `git diff --check`, format, lint, typecheck (app and tests) | PASS (0 problems)                                                                                                                                                     |
+| Unit tests                                                  | PASS, 480/480 (56 in `tests/unit/legal/`)                                                                                                                             |
+| Integration                                                 | PASS, 144/144 (6 new in `forms.test.ts`; migration list updated)                                                                                                      |
+| Production build (isolated copy, UPI unset)                 | PASS                                                                                                                                                                  |
+| HTTP checks of the production build                         | All 8 legal pages 200 with content and missing-detail markers; `/spin` has no support section; no external scripts or consent banner on `/`; browsing sets no cookies |
+| `npm audit` after adding `nodemailer`                       | 11 (1 moderate, 10 high), unchanged                                                                                                                                   |
+| Browser / Playwright                                        | NOT RUN                                                                                                                                                               |
+
+**Found and fixed:** React 19 keeps `async` scripts in `<head>` after unmount, and an executed third-party script can't be unloaded. Withdrawing a granted category now reloads the page (`saveConsent`), with a unit test.
+
+## Phase 8 — Security, accessibility, performance
+
+**Date:** 2026-10-10. Report: `docs/phase-reports/PHASE_08_SECURITY_ACCESSIBILITY_PERFORMANCE.md`.
+
+| Check                                              | Result                                                                                                              |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Format, lint, typecheck (app and tests)            | PASS (0 problems)                                                                                                   |
+| Unit tests                                         | PASS, 505/505 in 39 files (9 security/logging, 16 axe-in-jsdom)                                                     |
+| Integration                                        | PASS, 144/144 (also confirms the Prisma CLI works with the `deepmerge-ts` 8 / `mysql2` overrides)                   |
+| Production build (isolated copy)                   | PASS; first-load JS shared 103 kB; `/spin` 128 kB, `/characters/[id]` 111 kB, `/leaderboards` 108 kB                |
+| HTTP header check (`next start`)                   | CSP and all headers present; a local http build sends no HSTS, no `upgrade-insecure-requests` and no `X-Powered-By` |
+| `npm audit --omit=dev`                             | **0 vulnerabilities**                                                                                               |
+| `npm audit` (all)                                  | 5 high, dev-only ESLint chain (`braces` ≤ 3.0.3, no patched release); was 11 (1 moderate, 10 high)                  |
+| Lighthouse                                         | **NOT RUN** (needs a browser)                                                                                       |
+| Real-browser axe / screen reader / contrast / zoom | **NOT RUN**                                                                                                         |
+
+**Found and fixed:**
+
+- HSTS and `upgrade-insecure-requests` were sent by any production build, including `http://localhost`, which could pin HSTS to localhost and break local testing. They're now sent only for an HTTPS site URL.
+- `X-Powered-By` was removed.
+
+## Phase 9 — Advertising adapter
+
+**Date:** 2026-10-10. Report: `docs/phase-reports/PHASE_09_ADVERTISING.md`.
+
+| Check                                                     | Result                                                                                                 |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Ad adapter unit tests (`tests/unit/ads/ad-slot.test.tsx`) | PASS, 11 (config validation, consent gating, label and reserved space, timeout collapse without retry) |
+| Game completes with ads disabled (component)              | PASS (no ad slot, no `script[src]`)                                                                    |
+| Real ad network                                           | NOT RUN: none approved or configured                                                                   |
+
+## Phase 10 — Full suite and production build (2026-10-10)
+
+Report: `docs/phase-reports/PHASE_10_TESTS_AND_BUILD.md`. Everything below was actually run on 2026-10-10, except where marked NOT RUN.
+
+| Command                                                           | Result                                                                                                                                                                                                                                                   |
+| ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `git diff --check`, `npm run format:check`                        | PASS                                                                                                                                                                                                                                                     |
+| `npm run lint`                                                    | PASS, 0 problems                                                                                                                                                                                                                                         |
+| `tsc --noEmit` (app) and `tsc -p tsconfig.test.json` (fresh copy) | PASS, exit 0                                                                                                                                                                                                                                             |
+| `npx vitest run`                                                  | PASS, **518/518** in 40 files                                                                                                                                                                                                                            |
+| `TEST_DATABASE_URL=… TEST_REDIS_URL=… npm run test:integration`   | PASS, **144/144** in 7 files                                                                                                                                                                                                                             |
+| `next build` (isolated copy)                                      | PASS                                                                                                                                                                                                                                                     |
+| HTTP smoke test of `next start` on a throwaway migrated database  | 16 page routes 200; `/admin` 307; v2 start → 11 ordered reveals → Antihero pending → choice → completed; character page 200, OG image 200 `image/png`, API 200; on the leaderboard and home featured; 0 external scripts; no `Set-Cookie` while browsing |
+| Admin seed on a throwaway database                                | creates a lower-case email and scrypt hash; refuses the placeholder                                                                                                                                                                                      |
+| `npm audit --omit=dev` / `npm audit`                              | 0 / 5 high (dev-only ESLint chain, no fix)                                                                                                                                                                                                               |
+| Playwright (`npm run test:e2e`)                                   | **NOT RUN** (owner restriction)                                                                                                                                                                                                                          |
+| Lighthouse, real-device and real-browser accessibility checks     | **NOT RUN**                                                                                                                                                                                                                                              |
+
+**Measured performance (build output):**
+
+- First-load JS shared: 103 kB. Largest route: `/spin` at 132 kB; others 103–111 kB. Middleware: 34.4 kB.
+- Fonts: self-hosted via `next/font` with `display: swap`.
+- Images: none are raster except the OG image, which is generated on demand.
+- Database: the leaderboard and rank figures from Phase 5 (50,000 rows) still apply; no query changes since.
+- Not measured (needs a browser): layout shift, animation frame rate on mobile.
+
+## Phase 11 — Deployment and launch readiness (2026-10-10)
+
+Report: `docs/phase-reports/PHASE_11_DEPLOYMENT_LAUNCH.md`.
+
+| Check                                                    | Result                                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Fresh copy: `npm ci`                                     | PASS (23 s). npm 12 blocked 2 dependency install scripts (`esbuild` self-check, `unrs-resolver`); `tsx` still works. **Found:** the Prisma client wasn't generated, so `npm run dev` would fail. **Fixed** with a root `postinstall: prisma generate`, then re-verified |
+| Fresh copy: migrate → seed → `npm run dev`               | PASS on a throwaway DB; `/api/health` ok; `/`, `/spin`, `/leaderboards`, `/privacy-policy`, `/admin/login` 200; v2 session created                                                                                                                                      |
+| Cron cleanup endpoint (`tests/integration/cron.test.ts`) | PASS, 7 (bad or missing tokens 401; no secret means always 401; retention applied; completed sessions untouched)                                                                                                                                                        |
+| Integration total                                        | 151/151 (8 files)                                                                                                                                                                                                                                                       |
+| Unit total                                               | 518/518                                                                                                                                                                                                                                                                 |
+| Lint, types, format                                      | PASS                                                                                                                                                                                                                                                                    |
+| Real deployment, domain, HTTPS, Vercel Cron              | NOT RUN (no authorisation or credentials)                                                                                                                                                                                                                               |
+
+## Phase 12 — Spin events, reactions and reel rendering (2026-10-10)
+
+Report: `docs/phase-reports/PHASE_12_REEL_GENERATION.md`.
+
+| Check                                               | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/reels/events.test.ts`                   | PASS, 51 (replay of 40 seeds and every alignment/path; v1 any-order; interleaved render events ignored; fails closed on gaps, missing start, out-of-order v2, tampered stat/tier/alignment, completion mismatch, incomplete log, duplicate reveal, wrong rules hash, missing Antihero path)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `tests/unit/reels/reactions.test.ts`                | PASS, 13 (catalogue integrity and categories; triggers; priority order; determinism; no repeats within a reel; cooldown across reels; optional provider: off by default, accepted, timeout, error and invalid output fall back)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `tests/unit/reels/script.test.ts`                   | PASS, 9 (script equals the stored facts for 30 seeds; recorded order; strips land on the result; Antihero path only for Antiheroes; both paces within platform limits and under 60 s; contiguous scenes; sound cues)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `tests/unit/reels/reel-frame.test.tsx`              | PASS, 9 (hook without spoilers; spin then landing with the reaction; build-up panel; Antihero choice; full card; verdict; closing; deterministic markup; easing monotonic)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `tests/unit/reels/storage.test.ts`                  | PASS, 3 (local put/delete; path traversal refused; Blob only with a token)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `tests/integration/reels.test.ts`                   | PASS, 19. Covers: events through the real API, with replay matching the DB row for normal, skip and Antihero runs; no duplicates under concurrent and repeated reveals; the immutability trigger; cascade delete; idempotent requests including 5 concurrent; legacy and forged logs refused; admin auth and origin checks; the worker success path with an admin-only video route and Range; out-of-limit videos not eligible; backoff, attempt limit and audited retry; lease takeover with a fenced stale completion; concurrent workers; cancel mid-render deleting the file; the game unaffected by a broken renderer; hide → cancel and ineligible → file deleted; 30-day retention; storage errors keeping rows; the cron including reels; requeue after expiry; DB CHECK constraints |
+| Unit total                                          | **603/603** (45 files)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Integration total                                   | **170/170** (9 files)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Lint, types (app + tests), format                   | PASS (the only `tsc` message is the stale `.next/types` reference to the moved admin page; fresh copies are clean)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Remotion bundle (`@remotion/bundler`, webpack only) | PASS: composition and three sound files bundled with the `@/` alias                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `next build` (isolated copy)                        | PASS; the website's function traces contain no Remotion packages                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Migration on throwaway DBs + drift check            | PASS. **Found and fixed:** `offsetMs` overflowed `INTEGER` for render events more than 24.8 days after the session; now `BIGINT` (the migration was never applied outside throwaway DBs)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `npm audit --omit=dev` / `npm audit`                | 0 / 5 high (unchanged dev-only chain)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Rendering an MP4 (`npm run reel:worker`)            | **NOT RUN:** needs headless Chrome (owner's browser restriction)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Blob upload                                         | **NOT RUN:** no `BLOB_READ_WRITE_TOKEN`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+
+## Phase 13 — Reel selection and Instagram publishing (2026-10-10)
+
+Report: `docs/phase-reports/PHASE_13_PUBLISHING.md`. All Instagram behaviour is tested against mocks; **no real Meta API call was made** (no credentials).
+
+| Check                                            | Result                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/publishing/instagram-client.test.ts` | PASS, 20. Covers: config validation (publishing off unless exactly `true`; bad API version ignored); 14 error-code classifications from Meta's table; request shapes for container, status, publish and permalink against a mocked `fetch`; the token only in the `Authorization` header and never in URLs or errors; timeouts transient; unsafe permalinks dropped                                                                                                                                                                                                                                                                       |
+| `tests/unit/publishing/selection.test.ts`        | PASS, 5 (scoring with reasons, maximum 95; deterministic over 50 characters; similarity signature; caption facts, site and limits with no visitor data; state machine transitions)                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `tests/integration/publishing.test.ts`           | PASS, 18. Covers: safe defaults; the full approval flow with one container and one publish, never while processing; reject never re-proposed; every acceptance criterion (render failure, duplicates under concurrency plus the partial unique index, invalid credentials pause, processing timeout and retry, lost publish response, container/media/rate-limit handling, the auto-publish gate, manual mode offline); the rolling daily limit; the threshold and bounded queue; auto-render off by default; hiding cancels before publishing; retention keeps queued videos; admin API auth, origin, validation and refusals; cron auth |
+| Unit total                                       | **628/628** (47 files)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Integration total                                | **188/188** (10 files)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Migration on throwaway DBs + drift check         | PASS. **Found and fixed:** the partial unique index predicate had to be written in Postgres's normalised form (`= ANY (ARRAY[…])`) to avoid permanent drift                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Lint, types, format                              | PASS (stale `.next/types` message only)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Real Instagram publication                       | **BLOCKED:** no Meta app, professional account or token                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+
+## Phase 14 — Admin reel dashboard (2026-10-10)
+
+Report: `docs/phase-reports/PHASE_14_ADMIN_REEL_DASHBOARD.md`.
+
+| Check                                                        | Result                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `tests/unit/admin/reel-dashboard.test.tsx`                   | PASS, 10. Covers: video preview and download links; caption, score reasons and reaction text; approve, reject and retry controls; failure diagnostics; publishing-state explanations (5 states); no session identifiers; API call and refresh on approve; refusal shown as an alert; axe clean; typed confirmation sent only when enabling auto-publish; changed thresholds sent; render detail with event history |
+| `tests/integration/reel-admin.test.ts`                       | PASS, 4. Covers: the full journey through the admin API with no DB edits beyond test setup; local videos refused for publishing with a Blob message; approve → published with permalink in the history, reject final, all audited; thresholds validated, audited, used by new reels and resettable; render detail scoped to its own events                                                                         |
+| Unit total                                                   | **638/638** (48 files)                                                                                                                                                                                                                                                                                                                                                                                             |
+| Integration total                                            | **192/192** (11 files)                                                                                                                                                                                                                                                                                                                                                                                             |
+| `next build` (isolated copy)                                 | PASS on retry. The first attempt failed in `next/font` fetching Google Fonts (transient network; same code built minutes later); Google Fonts reachable (HTTP 200)                                                                                                                                                                                                                                                 |
+| HTTP smoke test (`next start` on a throwaway DB, curl only)  | `/admin/reels` 307 → sign-in when signed out; 200 for the admin with all sections; detail 200 with render history and reaction text; bad id 404; no session identifiers in HTML; threshold update 200; unconfigured credential check 409 with message; CSP `media-src 'self' blob:`. Server stopped, DB dropped                                                                                                    |
+| Lint, types, format                                          | PASS (stale `.next/types` message only)                                                                                                                                                                                                                                                                                                                                                                            |
+| Real-browser use (playback, layout, keyboard, screen reader) | **NOT RUN** (owner restriction)                                                                                                                                                                                                                                                                                                                                                                                    |
+
+## Phase 15 — Reel pipeline end-to-end automation (2026-10-10)
+
+Report: `docs/phase-reports/PHASE_15_PIPELINE_TESTING.md`. Synthetic fixtures and mocked platform responses only; **no video was uploaded to Instagram** and no real render ran.
+
+Actual output: `TEST_DATABASE_URL=… npx vitest run --config vitest.integration.config.ts tests/integration/reel-pipeline.test.ts --reporter=verbose`.
+
+```
+ ✓ 1. weak stats produce a suitable sarcastic reaction 723ms
+ ✓ 2. high stats produce a suitable praising reaction 411ms
+ ✓ 3. a rare pet combined with weak stats triggers a contextual reaction 417ms
+ ✓ 4. the final video matches the authoritative character data 445ms
+ ✓ 5. a renderer outage does not break gameplay 605ms
+ ✓ 6. duplicate events do not generate duplicate reels 579ms
+ ✓ 7. invalid media is rejected before publishing 485ms
+ ✓ 8. an upload processing delay is handled correctly 562ms
+ ✓ 9. invalid credentials do not cause a false success message 609ms
+ ✓ 10. a duplicate publishing request does not republish content 579ms
+ ✓ 11. approval-required mode blocks unapproved videos 784ms
+ ✓ 12. disabling automatic publishing prevents new automatic publication attempts 919ms
+ ✓ 13. private visitor data never appears in published videos 507ms
+ ✓ 14. unlicensed or unapproved media assets are rejected by the production asset checklist 247ms
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+```
+
+Expected warnings in that run, part of the scenarios: `reel_render_failed` / `reel_render_error` (renderer outage, invalid media) and `publish_instagram_error { stage: 'create', kind: 'auth', code: 190 }` (invalid credentials). None contains a token, IP or visitor data.
+
+| Check                                                    | Result                                                                                                                                                          |
+| -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/reels/media.test.ts`                         | PASS, 12 (valid H.264/HEVC; rejects non-MP4, empty, not fast start, VP9, no audio, Opus, landscape, too short, too long, truncated; size limit without reading) |
+| `tests/unit/reels/assets.test.ts`                        | PASS, 5 (repo passes with 5 assets; unlisted, replaced, unapproved file and unlisted font rejected; missing file reported)                                      |
+| `npm run assets:check`                                   | `Asset checklist passed (5 assets).`                                                                                                                            |
+| Unit total                                               | **655/655** (50 files)                                                                                                                                          |
+| Integration total                                        | **206/206** (12 files)                                                                                                                                          |
+| Fresh-copy `tsc` (app and tests)                         | exit 0, no messages                                                                                                                                             |
+| `next build` (isolated copy)                             | PASS; shared first-load JS 103 kB, `/spin` 132 kB (unchanged)                                                                                                   |
+| Lint, format                                             | PASS                                                                                                                                                            |
+| `npm audit --omit=dev` / `npm audit`                     | 0 / 5 high (unchanged dev-only chain)                                                                                                                           |
+| Real Remotion render, Blob upload, Instagram publication | **NOT RUN** (browser restriction; no credentials)                                                                                                               |
+
+## Owner analytics (2026-10-11)
+
+Doc: `docs/ANALYTICS.md`. ADR-035.
+
+| Check                                                       | Result                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tests/unit/analytics/normalize.test.ts`                    | PASS (config, paths, referrer domain only, UTM tokens, devices, bots, DNT/GPC, trusted country, attribution, counters per view, ranges, static authorisation guarantees)                                                                                                                                                                                                                                               |
+| `tests/unit/analytics/client.test.tsx`                      | PASS (inactive until enabled; first page = visit; admin not counted; shares; attribution header; **no cookie or storage writes**; beacon failure safe; page view; axe clean; policy disclosure only when enabled). 23 unit tests in total                                                                                                                                                                              |
+| `tests/integration/analytics.test.ts`                       | PASS, 11 (aggregates without IP or UA; internal navigation not a visit; 11 rejection cases store nothing; shares; 200-key cap; rate limit at 120; DB failure swallowed; attribution on, off, junk and DNT with games unaffected; untrusted country ignored; report totals and channels with retry and resume not double counted; out-of-range excluded; unknown country and notes; retention and cron; DB constraints) |
+| Unit total                                                  | **678/678** (52 files)                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Integration total                                           | **217/217** (13 files)                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Migration on a throwaway DB + drift check                   | PASS                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Lint, `tsc` (app and tests)                                 | PASS                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `npm run format:check`                                      | Code PASS; fails only on the owner's unformatted `docs/SpinDestiny_Launch_Plan_and_Claude_Tasks.md` (not modified)                                                                                                                                                                                                                                                                                                     |
+| `next build` (isolated copy), analytics off and on          | PASS; shared first-load JS 103 kB, `/spin` 132 kB                                                                                                                                                                                                                                                                                                                                                                      |
+| HTTP smoke (`next start`, analytics on, throwaway DB, curl) | Privacy disclosure present; page-view beacon 204 → counters only; cross-site 204 → nothing; session start stored `ig/referral/IN`; `/admin/analytics` 307 signed out, 200 for admin with funnel, channels and countries. Server stopped, DB dropped                                                                                                                                                                    |
+| Real browser                                                | **NOT RUN** (restriction)                                                                                                                                                                                                                                                                                                                                                                                              |

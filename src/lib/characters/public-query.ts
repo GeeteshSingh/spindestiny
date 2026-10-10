@@ -1,4 +1,5 @@
 import type { PrismaClient } from "@prisma/client";
+import { rulesForVersion } from "@/lib/generation/rules";
 import type { GameRules } from "@/lib/generation/rules-schema";
 import { PUBLIC_ID_PATTERN } from "@/lib/sessions/crypto";
 import { toPublicCharacter, type PublicCharacter } from "./public-view";
@@ -17,5 +18,9 @@ export async function findPublicCharacter(
   const character = await db.character.findFirst({
     where: { id, completedAt: { not: null }, hiddenAt: null },
   });
-  return character ? toPublicCharacter(rules, character) : null;
+  if (!character) return null;
+  // Each character is described with the rules it was generated with.
+  const own =
+    character.rulesVersion === rules.version ? rules : rulesForVersion(character.rulesVersion);
+  return toPublicCharacter(own, character);
 }

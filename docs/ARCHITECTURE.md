@@ -62,18 +62,18 @@ Decisions: ADR-024.
 
 ## Stack
 
-| Layer      | Technology                | Notes                           |
-| ---------- | ------------------------- | ------------------------------- |
-| Framework  | Next.js 15 (App Router)   | SSR + route handlers            |
-| Language   | TypeScript 5, strict mode |                                 |
-| Styling    | Tailwind CSS 4            | CSS-based config                |
-| Database   | PostgreSQL 16             | Managed in production           |
-| ORM        | Prisma 7                  | Migrations + typed queries      |
-| Auth       | NextAuth v5 (Auth.js)     | Admin only in MVP               |
-| Validation | Zod 4                     | Server + shared schemas         |
-| Testing    | Vitest + Playwright + axe | Unit + E2E + accessibility      |
-| CI         | GitHub Actions            | lint → typecheck → test → build |
-| Hosting    | Vercel                    | Default deployment target       |
+| Layer      | Technology                 | Notes                           |
+| ---------- | -------------------------- | ------------------------------- |
+| Framework  | Next.js 15 (App Router)    | SSR + route handlers            |
+| Language   | TypeScript 5, strict mode  |                                 |
+| Styling    | Tailwind CSS 4             | CSS-based config                |
+| Database   | PostgreSQL 16              | Managed in production           |
+| ORM        | Prisma 7                   | Migrations + typed queries      |
+| Auth       | First-party admin sessions | Admin only in MVP (ADR-027)     |
+| Validation | Zod 4                      | Server + shared schemas         |
+| Testing    | Vitest + Playwright + axe  | Unit + E2E + accessibility      |
+| CI         | GitHub Actions             | lint → typecheck → test → build |
+| Hosting    | Vercel                     | Default deployment target       |
 
 ## Key Architectural Decisions
 
@@ -93,11 +93,11 @@ Business logic in `src/lib/` is independent of Next.js HTTP handlers. Services a
 
 ### Generation event log
 
-(Deferred to Phase 12.) A `SpinEvent` log for reel reconstruction is not part of the MVP schema. The stored character plus its rules version is enough to reproduce every result shown on the site.
+Phase 12 (ADR-031): `SpinEvent` is an insert-only, gap-free log of every server decision per session, written in the same transaction as the decision. Reels are built from a verified replay of this log (`src/lib/reels/events.ts`), never from a screen recording. Pipeline: admin request → frozen `ReelScript` (`src/lib/reels/script.ts`) → `ReelRender` job → worker (`scripts/reel-worker.ts`, Remotion, `remotion/`) → video store (`src/lib/reels/storage.ts`) → admin preview. The composition (`src/components/reel-video/reel-frame.tsx`) is a pure function of script and frame. The website's functions never import Remotion.
 
 ### Admin auth
 
-Admin routes under `/admin` require a server-side NextAuth session with `role: ADMIN`. No visitor accounts in MVP.
+Admin pages under `/admin` and admin APIs under `/api/admin` require a first-party admin session (ADR-027): a random token in the `sd_admin` cookie (HttpOnly, SameSite=Strict, Secure in production, 8 h), validated against its SHA-256 hash in `AdminSession` on every request. `src/middleware.ts` only redirects cookie-less visitors early. Passwords use Node's scrypt; 5 failed attempts lock an account for 15 minutes; sign-in is rate limited per IP and per email. Every admin mutation writes an `AuditEvent` in the same transaction; the table is insert-only (database trigger). Code: `src/lib/admin/`. No visitor accounts in MVP.
 
 ### Advertising adapter
 

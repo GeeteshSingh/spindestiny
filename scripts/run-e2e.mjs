@@ -5,7 +5,8 @@
  *   TEST_DATABASE_URL=postgresql://user:pass@host:port/postgres npm run test:e2e [-- playwright args]
  *
  * Creates sd_test_e2e_<random>, applies migrations, runs `playwright test` with the
- * production server pointed at it, then always drops the database. Requires a prior
+ * production server pointed at it (with a throwaway admin seeded for the admin journey),
+ * then always drops the database. Requires a prior
  * `npm run build`. Never touches any other database.
  */
 import { execFileSync, spawnSync } from "node:child_process";
@@ -36,12 +37,26 @@ try {
     env: { ...process.env, DATABASE_URL: databaseUrl },
     stdio: ["ignore", "ignore", "inherit"],
   });
+  // A throwaway admin for the Phase 6 admin journey (random password, this run only).
+  const adminEmail = "e2e-admin@example.test";
+  const adminPassword = randomBytes(18).toString("base64url");
+  execFileSync("npx", ["tsx", "prisma/seed.ts"], {
+    env: {
+      ...process.env,
+      DATABASE_URL: databaseUrl,
+      ADMIN_EMAIL: adminEmail,
+      ADMIN_PASSWORD: adminPassword,
+    },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
   const result = spawnSync("npx", ["playwright", "test", ...process.argv.slice(2)], {
     stdio: "inherit",
     env: {
       ...process.env,
       E2E_DATABASE_URL: databaseUrl,
       E2E_APP_HMAC_SECRET: randomBytes(32).toString("base64url"),
+      E2E_ADMIN_EMAIL: adminEmail,
+      E2E_ADMIN_PASSWORD: adminPassword,
     },
   });
   status = result.status ?? 1;

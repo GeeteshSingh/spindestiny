@@ -7,27 +7,19 @@ A free hero/villain character generator. Spin the wheels, discover your randomiz
 **Prerequisites:** Node.js 22+, Docker. Docker Compose (v2 `docker compose` or legacy v1.29 `docker-compose`) is optional.
 
 ```bash
-# 1. Install dependencies
-npm install
-
-# 2. Environment: DATABASE_URL is pre-filled for the local Docker database
-cp .env.example .env.local
-
-# 3. Start the project's own Postgres container (spindestiny-db on 127.0.0.1:5434)
-docker compose up -d        # Compose v2
-# or: docker-compose up -d  # Compose v1.29
-# or: npm run db:up         # no Compose needed (plain docker run)
-
-# 4. Check Prisma can reach the database
-npx prisma migrate status --config prisma/config.ts
-
-# 5. Start the development server
-npm run dev
+npm ci                                              # 1. dependencies
+cp .env.example .env.local                          # 2. env (DATABASE_URL points at the local DB)
+npm run db:up                                       # 3. Postgres on 127.0.0.1:5434 (or: docker compose up -d)
+npx prisma migrate deploy --config prisma/config.ts # 4. create the tables
+npm run dev                                         # 5. http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Health check: `GET /api/health`.
+Optional:
 
-The schema and first migration exist (Phase 2). To create the tables in your local database: `npx prisma migrate deploy --config prisma/config.ts`. Nothing in the app reads or writes them until Phase 3. There is no seed script yet (`npm run db:seed` arrives with admin accounts in Phase 6).
+- **Admin sign-in:** set `ADMIN_EMAIL` and `ADMIN_PASSWORD` (≥ 12 characters, not the placeholder) in `.env.local`, run `npm run db:seed`, then sign in at `/admin/login`.
+- **Operator details, SMTP, UPI and ads:** see `.env.example` and `docs/DEPLOYMENT.md`. Anything unset is hidden or shown as "not yet published".
+
+Health check: `GET /api/health`.
 
 ### Database notes
 
@@ -56,7 +48,13 @@ TEST_DATABASE_URL="postgresql://spindestiny:spindestiny_dev@localhost:5434/postg
 The JSON API (sessions, reveals, leaderboards, characters) is documented in `docs/API.md`.
 Production needs `APP_HMAC_SECRET` (see `.env.example`). Local development works without it.
 
-Retention cleanup: `npm run db:cleanup` (see `docs/OPERATIONS_RUNBOOK.md`).
+Retention cleanup: `npm run db:cleanup` locally; in production Vercel Cron calls `/api/cron/cleanup` daily (`vercel.json`, needs `CRON_SECRET`). See `docs/OPERATIONS_RUNBOOK.md`.
+
+## Documentation
+
+- Deployment: `docs/DEPLOYMENT.md`. Operations: `docs/OPERATIONS_RUNBOOK.md`. Launch: `docs/LAUNCH_CHECKLIST.md`.
+- Phase plan and gates: `docs/IMPLEMENTATION_PLAN.md`, `docs/PHASE_GATES.md`. Per-phase reports: `docs/phase-reports/`.
+- Decisions: `docs/DECISIONS.md`. Tests: `docs/TEST_REPORT.md`.
 
 ## Common commands
 

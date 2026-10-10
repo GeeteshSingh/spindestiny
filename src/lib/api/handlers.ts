@@ -3,7 +3,10 @@ import { z } from "zod";
 import { findPublicCharacter } from "@/lib/characters/public-query";
 import { getDb } from "@/lib/db";
 import { cryptoRandom } from "@/lib/generation/random";
-import { rulesV1 } from "@/lib/generation/rules-v1";
+import { ANTIHERO_PATHS } from "@/lib/characters/alignment";
+import { CURRENT_RULES } from "@/lib/generation/rules";
+import { analyticsConfig, type AnalyticsConfig } from "@/lib/analytics/config";
+import { countryCode, optedOut, parseAttributionHeader } from "@/lib/analytics/normalize";
 import { clientIp, isCrossSiteRequest } from "@/lib/http/request";
 import { decodeCursor, encodeCursor } from "@/lib/leaderboard/cursor";
 import { CURRENT_SEASON, listLeaderboard } from "@/lib/leaderboard/query";
@@ -11,13 +14,16 @@ import { MemoryRateLimitStore } from "@/lib/rate-limit/memory-store";
 import { UpstashRateLimitStore } from "@/lib/rate-limit/upstash-store";
 import { loadServerConfig } from "@/lib/server/config";
 import {
+  chooseAntiheroPath,
   completeSession,
   getSession,
   revealWheel,
   startSession,
   type ServiceDeps,
+  type SessionAttribution,
 } from "@/lib/sessions/service";
 import { allWheelIds, type WheelId } from "@/lib/sessions/view";
+import { logError, logWarning } from "@/lib/server/log";
 
 export const SESSION_COOKIE = "sd_session";
 export type ApiDeps = ServiceDeps;
@@ -29,6 +35,9 @@ type ErrorCode =
   | "session_expired"
   | "not_found"
   | "rate_limited"
+  | "out_of_order"
+  | "choice_locked"
+  | "choice_unavailable"
   | "internal";
 
 const NO_STORE = { "Cache-Control": "no-store" };
@@ -75,14 +84,30 @@ function withErrors(route: string, handler: () => Promise<NextResponse>): Promis
   return handler().catch((error: unknown) => {
     if (error instanceof BadRequest) return fail("invalid_request", error.message, 400);
     // Log the route and message only: never tokens, IPs or bodies.
-    console.error("api_error", { route, message: (error as Error).message });
+    logError("api_error", { route }, error);
     return fail("internal", "Something went wrong. Try again.", 500);
   });
+}
+
+/**
+ * Owner analytics (ADR-035): where this visit came from, for the new session. Only when
+ * analytics is enabled and the visitor hasn't opted out; anything malformed is dropped.
+ * Never rejects or changes a game request.
+ */
+export function sessionAttribution(
+  request: NextRequest,
+  config: AnalyticsConfig
+): SessionAttribution | null {
+  if (!config.enabled || optedOut(request.headers)) return null;
+  const parsed = parseAttributionHeader(request.headers.get("x-sd-attribution"));
+  if (!parsed) return null;
+  return { ...parsed, country: countryCode(request.headers, config.countryHeader) };
 }
 
 export function createApi(deps: ApiDeps) {
   const wheelIds = allWheelIds(deps.rules) as [WheelId, ...WheelId[]];
   const revealBody = z.strictObject({ wheel: z.enum(wheelIds) });
+  const pathBody = z.strictObject({ path: z.enum(ANTIHERO_PATHS as ["save", "destroy"]) });
 
   function setSessionCookie(response: NextResponse, token: string, expiresAt: Date) {
     response.cookies.set(SESSION_COOKIE, token, {
@@ -112,6 +137,7 @@ export function createApi(deps: ApiDeps) {
           cookieToken: sessionToken(request),
           idempotencyKey: key.data,
           ip: clientIp(request),
+          attribution: sessionAttribution(request, analyticsConfig()),
         });
         if (result.outcome === "rate_limited") return rateLimited(result.retryAfterSeconds);
         const response = ok(
@@ -143,7 +169,35 @@ export function createApi(deps: ApiDeps) {
         if (result.outcome === "not_found") return fail("no_session", "No session found.", 404);
         if (result.outcome === "expired")
           return fail("session_expired", "This session has expired.", 410);
+        if (result.outcome === "out_of_order")
+          return fail(
+            "out_of_order",
+            "Wheels are revealed in order: the six stats, the four traits, then alignment.",
+            409
+          );
         return ok({ result: result.result, session: result.view });
+      }),
+
+    /** POST /api/sessions/current/antihero-path { path } — permanent Antihero choice. */
+    antiheroPath: (request: NextRequest) =>
+      withErrors("POST /api/sessions/current/antihero-path", async () => {
+        if (isCrossSiteRequest(request)) return forbidden();
+        const body = pathBody.safeParse(await readJson(request));
+        if (!body.success) throw new BadRequest('Body must be {"path": "save" | "destroy"}.');
+        const result = await chooseAntiheroPath(deps, sessionToken(request), body.data.path);
+        if (result.outcome === "rate_limited") return rateLimited(result.retryAfterSeconds);
+        if (result.outcome === "not_found") return fail("no_session", "No session found.", 404);
+        if (result.outcome === "expired")
+          return fail("session_expired", "This session has expired.", 410);
+        if (result.outcome === "choice_locked")
+          return fail("choice_locked", "This character's path has already been chosen.", 409);
+        if (result.outcome === "choice_unavailable")
+          return fail(
+            "choice_unavailable",
+            "A path can only be chosen for an Antihero once every wheel is revealed.",
+            409
+          );
+        return ok({ session: result.view });
       }),
 
     /** POST /api/sessions/current/complete — reveal everything remaining. */
@@ -205,10 +259,10 @@ export function getApi() {
   if (!defaultApi) {
     const config = loadServerConfig();
     if (config.usingDevelopmentSecret) {
-      console.warn("APP_HMAC_SECRET is not set; using an insecure development-only secret.");
+      logWarning("APP_HMAC_SECRET is not set; using an insecure development-only secret.");
     }
     if (config.production && !config.upstash) {
-      console.warn("Upstash is not configured; rate limits are per server instance only.");
+      logWarning("Upstash is not configured; rate limits are per server instance only.");
     }
     defaultApi = createApi({
       db: getDb(),
@@ -218,7 +272,7 @@ export function getApi() {
         : new MemoryRateLimitStore(),
       now: () => new Date(),
       rng: cryptoRandom,
-      rules: rulesV1,
+      rules: CURRENT_RULES,
     });
   }
   return defaultApi;
@@ -233,7 +287,7 @@ export async function route(
   try {
     api = getApi();
   } catch (error) {
-    console.error("api_config_error", { route: name, message: (error as Error).message });
+    logError("api_config_error", { route: name }, error);
     return fail("internal", "Something went wrong. Try again.", 500);
   }
   return run(api);

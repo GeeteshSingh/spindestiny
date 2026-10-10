@@ -203,6 +203,14 @@ describe("migration on a fresh database", () => {
     expect(rows.map((r) => r.migration_name)).toEqual([
       "20261010000000_init",
       "20261011000000_character_id_collation",
+      "20261012000000_alignment_antihero",
+      "20261012000100_antihero_path",
+      "20261013000000_admin_moderation_audit",
+      "20261014000000_consent_record",
+      "20261015000000_spin_events_reel_renders",
+      "20261016000000_publishing",
+      "20261017000000_reaction_thresholds",
+      "20261018000000_owner_analytics",
     ]);
     expect(rows.every((r) => r.finished_at !== null)).toBe(true);
   });

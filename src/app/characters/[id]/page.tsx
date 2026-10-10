@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "next/link";
+import { ReportCharacter } from "@/components/admin/admin-actions";
 import { CharacterCard } from "@/components/character/character-card";
 import { ShareButton } from "@/components/spin/share-button";
 import { ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import type { PublicCharacter } from "@/lib/characters/public-view";
-import { toCharacterCardData } from "@/lib/client/character-card-data";
+import { pathLabel, toCharacterCardData } from "@/lib/client/character-card-data";
 import { formatDate, withArticle } from "@/lib/format";
 import { getCharacterRanks, getPublicCharacter, publicOrigin } from "@/lib/server/public-data";
 
 type Props = { params: Promise<{ id: string }> };
 
 function describe(c: PublicCharacter): string {
-  return `${c.name} is ${withArticle(`${c.rarity} ${c.alignment}`)} from SpinDestiny with a final score of ${c.score}.`;
+  const base = `${c.name} is ${withArticle(`${c.rarity} ${c.alignment}`)} from SpinDestiny with a final score of ${c.score}.`;
+  return c.antiheroPath ? `${base} ${pathLabel(c.antiheroPath)}.` : base;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -89,6 +91,10 @@ export default async function CharacterPage({ params }: Props) {
         Ranks are positions on the current season&apos;s leaderboards right now and can move as new
         characters are completed. Score and rarity never change.
       </p>
+
+      <div className="mt-6">
+        <ReportCharacter id={character.id} />
+      </div>
 
       <div className="mt-8 flex flex-col gap-3 sm:flex-row">
         <ButtonLink href="/spin">Create your own character</ButtonLink>

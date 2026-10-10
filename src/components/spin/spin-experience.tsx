@@ -1,48 +1,86 @@
 "use client";
 
+import { Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { AdSlot } from "@/components/ads/ad-slot";
 import { CharacterCard } from "@/components/character/character-card";
+import { SupportSection } from "@/components/legal/support-section";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
-import { DestinyWheel } from "@/components/ui/destiny-wheel";
 import { Notice } from "@/components/ui/notice";
+import { ANTIHERO_NARRATIVES, PATH_REACTIONS } from "@/config/reactions";
+import type { Sound, SoundStyle } from "@/lib/client/audio";
 import { toCharacterCardData } from "@/lib/client/character-card-data";
+import { reactionsFor, type Reaction } from "@/lib/client/reactions";
 import { resultLabel } from "@/lib/client/reel";
 import { canonicalCharacterUrl } from "@/lib/client/share";
-import { createSpinApi, type SpinApi, type WheelId } from "@/lib/client/spin-api";
+import { createSpinApi, type SpinApi, type WheelId, type WheelResult } from "@/lib/client/spin-api";
 import {
+  REVEAL_ORDER,
   WHEEL_IDS,
-  canRevealAll,
+  nextWheel,
   revealedCount,
   showCharacter,
+  showChoice,
   type SpinState,
 } from "@/lib/client/spin-state";
 import { withArticle } from "@/lib/format";
+import { AntiheroChoice } from "./antihero-choice";
+import { RouletteStage, spinTicks } from "./roulette-stage";
 import { ShareButton } from "./share-button";
-import { useSpinSession } from "./use-spin-session";
+import { useSound } from "./use-sound";
+import { DEFAULT_TIMINGS, useSpinSession, type SequenceTimings } from "./use-spin-session";
 import { WheelCard, type WheelPresentation } from "./wheel-card";
 
+/** Reactions for every revealed wheel, in reveal order (deterministic, no repeats). */
+function sequenceReactions(state: SpinState): Map<WheelId, Reaction> {
+  const results = REVEAL_ORDER.map((id) => state.wheels[id])
+    .filter((w) => w.status === "revealed" && w.result)
+    .map((w) => w.result as WheelResult);
+  return reactionsFor(results);
+}
+
 /** What changed between two states, in words, for the screen-reader live region. */
-function describeChanges(prev: SpinState, next: SpinState, labels: Map<string, string>): string {
+function describeChanges(
+  prev: SpinState,
+  next: SpinState,
+  labels: Map<string, string>,
+  reactions: Map<WheelId, Reaction>
+): string {
   const parts: string[] = [];
-  for (const id of WHEEL_IDS) {
+  for (const id of REVEAL_ORDER) {
     const before = prev.wheels[id].status;
     const after = next.wheels[id];
     const label = labels.get(id) ?? id;
     if (before !== "pending" && after.status === "pending") parts.push(`Spinning ${label}…`);
-    if (
-      (before === "pending" || before === "spinning") &&
-      after.status === "revealed" &&
-      after.result
-    ) {
-      parts.push(`${label}: ${resultLabel(after.result)}.`);
+    if (before !== "revealed" && after.status === "revealed" && after.result) {
+      const reaction = reactions.get(id);
+      parts.push(`${label}: ${resultLabel(after.result)}.${reaction ? ` ${reaction.text}` : ""}`);
     }
   }
+  if (prev.sequence === "running" && next.sequence === "paused") parts.push("Paused.");
+  if (!showChoice(prev) && showChoice(next))
+    parts.push(
+      `Antihero. Choose a path: ${ANTIHERO_NARRATIVES.save.title} or ${ANTIHERO_NARRATIVES.destroy.title}.`
+    );
   if (!showCharacter(prev) && showCharacter(next) && next.character) {
     const c = next.character;
-    parts.push(`Character complete: ${c.name}. ${c.rarity}, score ${c.score}.`);
+    const path = c.antiheroPath ? ` ${PATH_REACTIONS[c.antiheroPath]}` : "";
+    parts.push(`Character complete: ${c.name}. ${c.rarity}, score ${c.score}.${path}`);
   }
   return parts.join(" ");
+}
+
+/** The wheel the stage shows: in flight, on display, or the most recent result. */
+function stageWheel(state: SpinState): WheelId | null {
+  const active = REVEAL_ORDER.find((id) => {
+    const s = state.wheels[id].status;
+    return s === "pending" || s === "spinning";
+  });
+  if (active) return active;
+  if (state.dwell) return state.dwell;
+  const revealed = REVEAL_ORDER.filter((id) => state.wheels[id].status === "revealed");
+  return revealed.at(-1) ?? null;
 }
 
 export function SpinExperience({
@@ -50,6 +88,9 @@ export function SpinExperience({
   api,
   reducedMotion,
   hasSessionCookie,
+  timings,
+  soundFactory,
+  support,
 }: {
   wheels: WheelPresentation[];
   /** Injected in tests; production uses the real API. */
@@ -58,38 +99,81 @@ export function SpinExperience({
   reducedMotion?: () => boolean;
   /** Whether the request carried an sd_session cookie (its value stays HttpOnly). */
   hasSessionCookie?: boolean;
+  /** Injected in tests (short dwell times). */
+  timings?: SequenceTimings;
+  /** Injected in tests (fake audio). */
+  soundFactory?: () => Sound;
+  /** Optional voluntary UPI support, shown after a completed reveal (Phase 7). */
+  support?: { donation: { upiId: string; recipient: string }; link: string } | null;
 }) {
   const client = useMemo(() => api ?? createSpinApi(), [api]);
-  const { state, start, reveal, revealAll, animationFinished, reload } = useSpinSession(client, {
-    reducedMotion,
-    hasSessionCookie,
-  });
+  const { state, run, pause, revealAll, chooseAntiheroPath, animationFinished, reload } =
+    useSpinSession(client, { reducedMotion, hasSessionCookie, timings });
+  const { sound, style, muted, setStyle, toggleMuted } = useSound(soundFactory);
+
   const labels = useMemo(() => new Map(wheels.map((w) => [w.id, w.label])), [wheels]);
+  const byId = useMemo(() => new Map(wheels.map((w) => [w.id, w])), [wheels]);
+  const ordered = useMemo(
+    () => REVEAL_ORDER.map((id) => byId.get(id)).filter((w): w is WheelPresentation => !!w),
+    [byId]
+  );
+  const reactions = useMemo(() => sequenceReactions(state), [state]);
 
   const [announcement, setAnnouncement] = useState("");
   const previous = useRef(state);
-  const buttons = useRef(new Map<string, HTMLButtonElement>());
   const characterHeading = useRef<HTMLHeadingElement>(null);
-  const focusFirstWheel = useRef(false);
+  const pauseButton = useRef<HTMLButtonElement>(null);
 
   const complete = showCharacter(state);
-  const active = state.phase === "active";
+  const choosing = showChoice(state);
+  const running = state.sequence === "running";
+  const starting = state.phase === "starting";
+  const unfinished =
+    state.phase === "active" && !complete && !choosing && nextWheel(state) !== null;
+  const canContinue = unfinished && !running;
+  const needsStart = state.phase === "no-session" || state.phase === "expired" || starting;
 
+  // Announcements, sounds and focus follow state changes.
   useEffect(() => {
     const prev = previous.current;
     previous.current = state;
-    const message = describeChanges(prev, state, labels);
+    const message = describeChanges(prev, state, labels, reactions);
     if (message) setAnnouncement(message);
-    if (!showCharacter(prev) && showCharacter(state)) characterHeading.current?.focus();
-    if (focusFirstWheel.current && state.phase === "active") {
-      focusFirstWheel.current = false;
-      const first = WHEEL_IDS.find((id) => state.wheels[id].status === "idle");
-      if (first) buttons.current.get(first)?.focus();
-    }
-  }, [state, labels]);
 
-  async function onStart() {
-    if (await start()) focusFirstWheel.current = true;
+    for (const id of REVEAL_ORDER) {
+      const before = prev.wheels[id].status;
+      const after = state.wheels[id].status;
+      if (before !== "spinning" && after === "spinning")
+        sound.spin(spinTicks(id), id === "alignment");
+      if (before !== "revealed" && after === "revealed" && state.sequence !== "idle")
+        sound.land(id === "alignment");
+    }
+    if (!showChoice(prev) && showChoice(state)) sound.choice();
+    if (!showCharacter(prev) && showCharacter(state)) characterHeading.current?.focus();
+  }, [state, labels, reactions, sound]);
+
+  // Keep keyboard focus on the control that is now available.
+  useEffect(() => {
+    if (running) pauseButton.current?.focus();
+  }, [running]);
+
+  // Leaving the page silences anything still scheduled.
+  useEffect(() => () => sound.stopAll(), [sound]);
+
+  function onSkip() {
+    if (skipBlocked) return;
+    sound.stopAll(); // no ticks from the interrupted spin after the results appear
+    void revealAll();
+  }
+
+  function onRun() {
+    sound.unlock(); // inside the click: browsers only allow audio after a user gesture
+    void run();
+  }
+
+  function onChoose(path: "save" | "destroy") {
+    sound.unlock();
+    void chooseAntiheroPath(path);
   }
 
   const shareUrl = (() => {
@@ -105,8 +189,10 @@ export function SpinExperience({
     }
   })();
 
-  const starting = state.phase === "starting";
-  const needsStart = state.phase === "no-session" || state.phase === "expired" || starting;
+  const current = stageWheel(state);
+  const currentWheel = current ? (byId.get(current) ?? null) : null;
+  // Skip works mid-spin too: the server serialises reveals and late responses are ignored.
+  const skipBlocked = state.completing;
 
   return (
     <>
@@ -133,29 +219,114 @@ export function SpinExperience({
             />
           </div>
         ) : null}
-        {needsStart ? (
-          <div className="flex max-w-2xl flex-col items-start gap-3">
-            <p className="text-ink-muted">
-              Your character is decided on our server the moment you start. Each wheel reveals one
-              part of it, and you can come back to an unfinished character for 7 days.
+
+        <section
+          aria-labelledby="roulette-title"
+          className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+        >
+          <h2 id="roulette-title" className="sr-only">
+            Roulette
+          </h2>
+          <RouletteStage
+            wheel={currentWheel}
+            state={current ? state.wheels[current] : null}
+            reaction={current ? (reactions.get(current) ?? null) : null}
+            onAnimationDone={() => current && animationFinished(current)}
+            finalBeatMs={(timings ?? DEFAULT_TIMINGS).finalBeatMs}
+            idleText={
+              needsStart
+                ? "One spin decides everything: six stats, four traits and, last of all, your alignment."
+                : canContinue && revealedCount(state) === 0
+                  ? "Your character is ready. Continue to reveal it."
+                  : ""
+            }
+          />
+
+          <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5">
+            {needsStart ? (
+              <Button
+                size="lg"
+                onClick={onRun}
+                aria-disabled={starting || undefined}
+                aria-busy={starting || undefined}
+              >
+                {starting ? "Starting…" : "Spin Your Destiny"}
+              </Button>
+            ) : null}
+            {canContinue ? (
+              <Button size="lg" onClick={onRun}>
+                <Play aria-hidden className="size-4" />
+                Continue
+              </Button>
+            ) : null}
+            {running && unfinished ? (
+              <Button ref={pauseButton} size="lg" variant="secondary" onClick={pause}>
+                <Pause aria-hidden className="size-4" />
+                Pause
+              </Button>
+            ) : null}
+            {unfinished ? (
+              <Button
+                variant="secondary"
+                onClick={onSkip}
+                aria-disabled={skipBlocked || undefined}
+                aria-busy={state.completing || undefined}
+              >
+                <SkipForward aria-hidden className="size-4" />
+                {state.completing ? "Revealing…" : "Skip to the end"}
+              </Button>
+            ) : null}
+
+            <p className="text-center text-ink-muted">
+              <span className="font-bold text-ink tabular-nums">{revealedCount(state)}</span> of{" "}
+              {WHEEL_IDS.length} revealed
             </p>
-            <Button
-              size="lg"
-              onClick={() => void onStart()}
-              aria-disabled={starting || undefined}
-              aria-busy={starting || undefined}
-            >
-              {starting ? "Starting…" : "Start a new character"}
-            </Button>
+
+            <fieldset className="border-t border-line pt-4">
+              <legend className="sr-only">Sound</legend>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button variant="secondary" aria-pressed={!muted} onClick={toggleMuted}>
+                  {muted ? (
+                    <VolumeX aria-hidden className="size-4" />
+                  ) : (
+                    <Volume2 aria-hidden className="size-4" />
+                  )}
+                  Sound
+                </Button>
+                {(["casino", "cinematic"] as SoundStyle[]).map((option) => (
+                  <label
+                    key={option}
+                    className="inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-control px-2 text-ink-muted has-[:checked]:text-ink"
+                  >
+                    <input
+                      type="radio"
+                      name="sound-style"
+                      value={option}
+                      checked={style === option}
+                      onChange={() => setStyle(option)}
+                      className="accent-hero"
+                    />
+                    {option === "casino" ? "Casino" : "Cinematic"}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
-        ) : null}
-        {active && !complete ? (
-          <p className="max-w-2xl text-ink-muted">
-            Spin the wheels in any order. Your progress is saved, so you can leave and come back
-            within 7 days.
-          </p>
-        ) : null}
+        </section>
       </Container>
+
+      {choosing ? (
+        <Container className="pb-8">
+          <AntiheroChoice onChoose={onChoose} busy={state.choosing} />
+        </Container>
+      ) : null}
+
+      {complete && state.character ? (
+        <Container className="pb-6">
+          {/* Natural break after the reveal; never blocks the character (Phase 9). */}
+          <AdSlot />
+        </Container>
+      ) : null}
 
       {complete && state.character ? (
         <Container className="pb-12">
@@ -164,7 +335,9 @@ export function SpinExperience({
               Your character is complete
             </h2>
             <p className="mt-2 mb-6 max-w-[60ch] text-ink-muted">
-              Every wheel has stopped. This character is now saved and can be shared.
+              {state.character.antiheroPath
+                ? PATH_REACTIONS[state.character.antiheroPath]
+                : "Every wheel has stopped. This character is now saved and can be shared."}
             </p>
             <CharacterCard
               character={toCharacterCardData(state.character)}
@@ -180,69 +353,44 @@ export function SpinExperience({
               ) : null}
               <Button
                 variant="secondary"
-                onClick={() => void onStart()}
+                onClick={onRun}
                 aria-disabled={starting || undefined}
                 aria-busy={starting || undefined}
               >
                 {starting ? "Starting…" : "Create another character"}
               </Button>
             </div>
+            {support ? (
+              <div className="mt-8">
+                <SupportSection donation={support.donation} link={support.link} />
+              </div>
+            ) : null}
           </section>
         </Container>
       ) : null}
 
-      <Container className="grid gap-10 lg:grid-cols-[1fr_22rem] lg:items-start">
+      <Container>
         <section aria-labelledby="board-title">
-          <h2 id="board-title" className="sr-only">
-            Wheels
+          <h2 id="board-title" className="mb-4 font-display text-2xl font-bold text-ink">
+            Results
           </h2>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-3">
-            {wheels.map((wheel) => {
+            {ordered.map((wheel) => {
               const id = wheel.id as WheelId;
               return (
                 <WheelCard
                   key={id}
                   wheel={wheel}
                   state={state.wheels[id]}
-                  enabled={active}
-                  onSpin={() => void reveal(id)}
-                  onAnimationDone={() => animationFinished(id)}
-                  buttonRef={(el) => {
-                    if (el) buttons.current.set(id, el);
-                    else buttons.current.delete(id);
-                  }}
+                  readOnly
+                  reaction={
+                    state.wheels[id].status === "revealed" ? reactions.get(id)?.text : undefined
+                  }
                 />
               );
             })}
           </ul>
         </section>
-
-        <aside
-          aria-labelledby="progress-title"
-          className="rounded-card border border-line bg-night-deep p-6 lg:sticky lg:top-24"
-        >
-          <h2 id="progress-title" className="font-display text-2xl font-bold text-ink">
-            Your progress
-          </h2>
-          <DestinyWheel drift={false} className="mx-auto mt-4 w-48 opacity-60" />
-          <p className="mt-4 text-center text-ink-muted">
-            <span className="font-bold text-ink tabular-nums">{revealedCount(state)}</span> of{" "}
-            {WHEEL_IDS.length} wheels spun
-          </p>
-          <Button
-            className="mt-6 w-full"
-            size="lg"
-            disabled={!active}
-            aria-disabled={active && !canRevealAll(state) ? true : undefined}
-            aria-busy={state.completing || undefined}
-            onClick={() => canRevealAll(state) && void revealAll()}
-          >
-            {state.completing ? "Revealing…" : "Reveal all remaining"}
-          </Button>
-          <p className="mt-3 text-center text-sm text-ink-faint">
-            Reveals every wheel you haven&apos;t spun yet, all at once.
-          </p>
-        </aside>
       </Container>
 
       <p role="status" aria-live="polite" className="sr-only" data-testid="announcer">

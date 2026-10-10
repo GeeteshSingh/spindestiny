@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
 import { ImageResponse } from "next/og";
+import { CREST_COLOURS } from "@/components/character/character-crest";
+import { pathLabel } from "@/lib/client/character-card-data";
 import { capitalize } from "@/lib/format";
 import { getPublicCharacter } from "@/lib/server/public-data";
 
@@ -13,9 +15,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
   const character = await getPublicCharacter(id);
   if (!character) notFound();
 
-  const hero = character.alignment === "hero";
-  const accent = hero ? "#22d3ee" : "#a78bfa";
-  const soft = hero ? "#0e3a4a" : "#2d1f5c";
+  const { main: accent, soft } = CREST_COLOURS[character.alignment];
   const gold = character.rarity === "epic" || character.rarity === "legendary";
 
   return new ImageResponse(
@@ -67,7 +67,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
               padding: "6px 22px",
             }}
           >
-            {hero ? "Hero" : "Villain"}
+            {capitalize(character.alignment)}
           </span>
           <span
             style={{
@@ -83,6 +83,11 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         <div style={{ display: "flex", fontSize: 68, fontWeight: 700, lineHeight: 1.1 }}>
           {character.name}
         </div>
+        {character.antiheroPath ? (
+          <div style={{ display: "flex", fontSize: 32, color: "#e8eaf6" }}>
+            {pathLabel(character.antiheroPath)}
+          </div>
+        ) : null}
         <div style={{ display: "flex", fontSize: 36, color: "#a9b0d3" }}>
           Score&nbsp;<span style={{ color: "#e8eaf6", fontWeight: 700 }}>{character.score}</span>
         </div>

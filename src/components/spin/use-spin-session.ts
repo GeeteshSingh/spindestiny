@@ -2,7 +2,34 @@
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef } from "react";
 import type { ApiError, SpinApi, WheelId } from "@/lib/client/spin-api";
-import { initialSpinState, spinReducer, type SpinState } from "@/lib/client/spin-state";
+import {
+  initialSpinState,
+  isBusy,
+  nextWheel,
+  spinReducer,
+  type SpinState,
+} from "@/lib/client/spin-state";
+
+/** How long a result stays on screen before the next spin (ms). */
+export type SequenceTimings = {
+  dwellMs: number;
+  suspenseMs: number;
+  finalMs: number;
+  /** Hold on the stopped final reel before the reveal (the stage applies it). */
+  finalBeatMs: number;
+};
+export const DEFAULT_TIMINGS: SequenceTimings = {
+  dwellMs: 1500, // after each stat and trait
+  suspenseMs: 2500, // after the companion, before the final (alignment) spin
+  finalMs: 2000, // after the alignment, before the card or the Antihero choice
+  finalBeatMs: 700, // the final reel has stopped; a breath, then the reveal
+};
+
+function dwellFor(wheel: WheelId, t: SequenceTimings): number {
+  if (wheel === "companion") return t.suspenseMs;
+  if (wheel === "alignment") return t.finalMs;
+  return t.dwellMs;
+}
 
 export function errorMessage(error: ApiError): string {
   switch (error.kind) {
@@ -15,6 +42,8 @@ export function errorMessage(error: ApiError): string {
         : "Too many requests in a short time. Try again shortly.";
     case "server":
       return "Something went wrong on our side. Try again.";
+    case "conflict":
+      return "That didn't match your character's progress. Reload the page to continue.";
     default:
       return "That request wasn't accepted. Reload the page and try again.";
   }
@@ -38,7 +67,11 @@ export function prefersReducedMotion(): boolean {
  */
 export function useSpinSession(
   api: SpinApi,
-  options: { reducedMotion?: () => boolean; hasSessionCookie?: boolean } = {}
+  options: {
+    reducedMotion?: () => boolean;
+    hasSessionCookie?: boolean;
+    timings?: SequenceTimings;
+  } = {}
 ) {
   // Without a session cookie there is nothing to resume, so skip the lookup (and its 404).
   const hasSessionCookie = options.hasSessionCookie ?? true;
@@ -50,6 +83,7 @@ export function useSpinSession(
   const inflight = useRef(new Set<string>());
   const mounted = useRef(true);
   const reducedMotion = options.reducedMotion ?? prefersReducedMotion;
+  const timings = options.timings ?? DEFAULT_TIMINGS;
 
   // Layout effect: handlers see the committed state before the next paint (and click).
   useLayoutEffect(() => {
@@ -135,6 +169,7 @@ export function useSpinSession(
     [api, reducedMotion]
   );
 
+  /** "Skip to the end": the server reveals the rest in order; results appear at once. */
   const revealAll = useCallback(async () => {
     if (inflight.current.has("complete")) return;
     inflight.current.add("complete");
@@ -143,21 +178,76 @@ export function useSpinSession(
     inflight.current.delete("complete");
     if (!mounted.current) return;
     if (result.ok) {
-      dispatch({
-        type: "complete-succeeded",
-        session: result.data.session,
-        animate: !reducedMotion(),
-      });
+      dispatch({ type: "complete-succeeded", session: result.data.session, animate: false });
     } else if (result.error.kind === "no_session" || result.error.kind === "expired") {
       dispatch({ type: "session-lost", reason: result.error.kind });
     } else {
       dispatch({ type: "complete-failed", message: errorMessage(result.error) });
     }
-  }, [api, reducedMotion]);
+  }, [api]);
+
+  const chooseAntiheroPath = useCallback(
+    async (path: "save" | "destroy") => {
+      if (inflight.current.has("choice") || !stateRef.current.pendingChoice) return;
+      inflight.current.add("choice");
+      dispatch({ type: "choice-requested" });
+      const result = await api.chooseAntiheroPath(path);
+      inflight.current.delete("choice");
+      if (!mounted.current) return;
+      if (result.ok) dispatch({ type: "choice-succeeded", session: result.data.session });
+      else if (result.error.kind === "no_session" || result.error.kind === "expired")
+        dispatch({ type: "session-lost", reason: result.error.kind });
+      else dispatch({ type: "choice-failed", message: errorMessage(result.error) });
+    },
+    [api]
+  );
+
+  /**
+   * One click runs everything: starts a session if needed, then the automatic sequence.
+   * Also "Continue" after a refresh, a pause or a failed request.
+   */
+  const run = useCallback(async () => {
+    const phase = stateRef.current.phase;
+    if (phase === "no-session" || phase === "expired") {
+      if (!(await start())) return false;
+    }
+    dispatch({ type: "sequence-started" });
+    return true;
+  }, [start]);
+
+  const pause = useCallback(() => dispatch({ type: "sequence-paused" }), []);
+
+  // Sequence driver: reveal the next wheel when nothing is busy or on display.
+  useEffect(() => {
+    if (state.sequence !== "running" || state.dwell !== null || state.completing) return;
+    if (isBusy(state)) return;
+    const next = nextWheel(state);
+    if (next) void reveal(next);
+  }, [state, reveal]);
+
+  // Dwell: keep the landed result (and its reaction) on screen, then move on.
+  useEffect(() => {
+    if (state.dwell === null || state.sequence !== "running") return;
+    const timer = setTimeout(
+      () => dispatch({ type: "dwell-finished" }),
+      dwellFor(state.dwell, timings)
+    );
+    return () => clearTimeout(timer);
+  }, [state.dwell, state.sequence, timings]);
 
   const animationFinished = useCallback((wheel: WheelId) => {
     dispatch({ type: "animation-finished", wheel });
   }, []);
 
-  return { state, start, reveal, revealAll, animationFinished, reload: load };
+  return {
+    state,
+    start,
+    run,
+    pause,
+    reveal,
+    revealAll,
+    chooseAntiheroPath,
+    animationFinished,
+    reload: load,
+  };
 }

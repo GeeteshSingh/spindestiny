@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DocumentPage } from "@/components/layout/document-page";
 
 export const metadata: Metadata = {
@@ -41,16 +42,19 @@ export default function AccessibilityPage() {
 
       <h2>Known limitations</h2>
       <p>
-        The wheels can be spun with a keyboard, each result is announced to screen readers, and
-        &ldquo;Reveal all remaining&rdquo; shows every result at once. With reduced motion turned
-        on, results appear without the spinning animation. This has been checked with automated
-        browser tests, including a keyboard-only run, but not yet with a full screen-reader review.
+        One button starts the whole reveal, and everything works with a keyboard. Each result and
+        its comment are announced to screen readers. The automatic sequence can be paused at any
+        time, and &ldquo;Skip to the end&rdquo; shows every remaining result at once. Sound is
+        optional and can be turned off. With reduced motion turned on, results appear without the
+        spinning animation. The automated reveal has not yet been checked with a full screen-reader
+        review.
       </p>
 
       <h2>Reporting a barrier</h2>
       <p>
-        A contact route for accessibility reports will be published on the contact page before
-        launch.
+        Tell us about anything that makes the site hard to use on the{" "}
+        <Link href="/contact">contact page</Link> (topic &ldquo;Accessibility barrier&rdquo;). We
+        aim for WCAG 2.2 level AA; the site has not been certified by a third party.
       </p>
     </DocumentPage>
   );
