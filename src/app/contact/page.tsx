@@ -29,7 +29,7 @@ export default function ContactPage() {
               Email us at <a href={`mailto:${b.supportEmail}`}>{b.supportEmail}</a>.
             </>
           ) : (
-            <>No contact channel has been published yet; it is required before launch.</>
+            <>Contact details are being set up. Please check back soon.</>
           )}
         </Notice>
       )}
@@ -46,10 +46,21 @@ export default function ContactPage() {
           Support email: <OperatorFact value={b.supportEmail} />
         </li>
         {b.supportPhone ? <li>Phone: {b.supportPhone}</li> : null}
-        <li>
-          Grievance officer: <OperatorFact value={b.grievanceOfficer} /> (
-          <OperatorFact value={b.grievanceEmail} />)
-        </li>
+        {b.grievanceOfficer ? (
+          <li>
+            Grievance officer: {b.grievanceOfficer}
+            {b.grievanceEmail ? <> ({b.grievanceEmail})</> : null}
+          </li>
+        ) : (
+          <li>
+            Complaints and data requests:{" "}
+            {b.supportEmail ? (
+              <a href={`mailto:${b.supportEmail}`}>{b.supportEmail}</a>
+            ) : (
+              <OperatorFact value={null} />
+            )}
+          </li>
+        )}
       </ul>
 
       <h2>Reporting a character</h2>

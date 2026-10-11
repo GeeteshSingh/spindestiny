@@ -17,7 +17,8 @@ describe("operator details (Phase 7)", () => {
     const b = loadBusiness({});
     expect(b.operatorName).toBeNull();
     expect(b.supportEmail).toBeNull();
-    expect(b.donation).toBeNull();
+    // Donations default to the operator's UPI ID from site config (not an operator detail).
+    expect(b.donation).toEqual({ upiId: "geetesh@axis", recipient: null });
     expect(b.launchBlockers).toHaveLength(7);
     expect(b.launchBlockers.join(" ")).toMatch(/OPERATOR_NAME.*SUPPORT_EMAIL/s);
   });
@@ -41,21 +42,38 @@ describe("operator details (Phase 7)", () => {
 });
 
 describe("UPI donation configuration", () => {
-  it.each([
-    [{}, "absent"],
-    [{ UPI_ID: "operator@okbank" }, "recipient missing"],
-    [{ UPI_RECIPIENT_NAME: "Operator" }, "UPI ID missing"],
-    [{ UPI_ID: "not a upi id", UPI_RECIPIENT_NAME: "Operator" }, "invalid UPI ID"],
-    [{ UPI_ID: "x@y", UPI_RECIPIENT_NAME: "Operator" }, "too short"],
-    [{ UPI_ID: "a@b<script>", UPI_RECIPIENT_NAME: "Operator" }, "markup"],
-    [{ UPI_ID: "  ", UPI_RECIPIENT_NAME: "  " }, "blank"],
-  ])("disables donations safely when %j (%s)", (env, label) => {
-    expect(loadBusiness(env).donation, label).toBeNull();
+  it("defaults to the operator's UPI ID, with no payee name", () => {
+    expect(loadBusiness({}).donation).toEqual({ upiId: "geetesh@axis", recipient: null });
   });
 
-  it("enables donations only with a valid UPI ID and recipient", () => {
-    const b = loadBusiness({ UPI_ID: "operator.name@okbank", UPI_RECIPIENT_NAME: "Op Name" });
-    expect(b.donation).toEqual({ upiId: "operator.name@okbank", recipient: "Op Name" });
+  it("can be switched off", () => {
+    expect(loadBusiness({ DONATIONS_ENABLED: "false" }).donation).toBeNull();
+  });
+
+  it("uses a valid UPI_ID override, with an optional recipient", () => {
+    expect(loadBusiness({ UPI_ID: "operator.name@okbank" }).donation).toEqual({
+      upiId: "operator.name@okbank",
+      recipient: null,
+    });
+    expect(
+      loadBusiness({ UPI_ID: "operator.name@okbank", UPI_RECIPIENT_NAME: "Op Name" }).donation
+    ).toEqual({ upiId: "operator.name@okbank", recipient: "Op Name" });
+  });
+
+  it.each([
+    [{ UPI_ID: "not a upi id" }, "invalid UPI ID"],
+    [{ UPI_ID: "x@y" }, "too short"],
+    [{ UPI_ID: "a@b<script>" }, "markup"],
+  ])("disables donations (no silent fallback) when %j (%s)", (env, label) => {
+    const b = loadBusiness(env);
+    expect(b.donation, label).toBeNull();
+    expect(b.invalid).toContain("UPI_ID");
+  });
+
+  it("builds exactly upi://pay?pa=<id>&cu=INR when no payee name is configured", () => {
+    expect(upiLink({ upiId: "geetesh@axis", recipient: null })).toBe(
+      "upi://pay?pa=geetesh@axis&cu=INR"
+    );
   });
 
   it("builds a UPI link without an amount, so the donor chooses (and nothing is preset)", () => {
@@ -66,5 +84,6 @@ describe("UPI donation configuration", () => {
     expect(url.searchParams.get("pn")).toBe("Op & Co");
     expect(url.searchParams.get("cu")).toBe("INR");
     expect(url.searchParams.has("am")).toBe(false);
+    expect(url.searchParams.has("tn")).toBe(false);
   });
 });

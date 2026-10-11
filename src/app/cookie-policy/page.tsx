@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocumentPage } from "@/components/layout/document-page";
+import { ScrollRegion } from "@/components/ui/scroll-region";
 import { analyticsConfig } from "@/lib/analytics/config";
 import { optionalCategories } from "@/lib/consent";
 import { COOKIE_INVENTORY } from "@/lib/legal/cookie-inventory";
@@ -12,13 +13,15 @@ export const metadata: Metadata = {
 };
 
 export default function CookiePolicyPage() {
+  const b = loadBusiness();
   const ads = optionalCategories().includes("advertising");
   const analytics = analyticsConfig().enabled;
   return (
     <DocumentPage
       title="Cookie policy"
-      draft
-      effectiveDate={loadBusiness().policyEffectiveDate}
+      policy
+      legalReviewCompleted={b.legalReviewCompleted}
+      effectiveDate={b.policyEffectiveDate}
       lead="A complete list of what the site stores in your browser, and why."
     >
       <p>
@@ -27,7 +30,7 @@ export default function CookiePolicyPage() {
       </p>
 
       <h2>Inventory</h2>
-      <div className="not-prose overflow-x-auto">
+      <ScrollRegion label="Cookie and storage inventory">
         <table className="w-full min-w-[44rem] text-left text-sm" data-testid="cookie-inventory">
           <thead className="text-ink-muted">
             <tr>
@@ -66,7 +69,7 @@ export default function CookiePolicyPage() {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollRegion>
 
       <h2>Optional cookies</h2>
       {ads ? (

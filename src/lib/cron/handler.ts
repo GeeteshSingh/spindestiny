@@ -1,7 +1,7 @@
-import { createHash, timingSafeEqual } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import type { PrismaClient } from "@prisma/client";
-import { logError } from "@/lib/server/log";
+import { authorised } from "@/lib/server/bearer";
+import { logFailure } from "@/lib/server/log";
 import { analyticsConfig } from "@/lib/analytics/config";
 import { cleanupAnalytics } from "@/lib/analytics/collector";
 import { cleanupRenders } from "@/lib/reels/service";
@@ -14,13 +14,7 @@ import { cleanupSessions } from "@/lib/sessions/service";
  * the endpoint refuses every request, so it can never run unauthenticated.
  */
 
-const digest = (value: string) => createHash("sha256").update(value).digest();
-
-export function authorised(header: string | null, secret: string | undefined): boolean {
-  if (!secret || secret.length < 32 || !header) return false;
-  // Compare fixed-length digests in constant time.
-  return timingSafeEqual(digest(header), digest(`Bearer ${secret}`));
-}
+export { authorised };
 
 export async function runCleanup(
   request: NextRequest,
@@ -48,7 +42,7 @@ export async function runCleanup(
     );
     return NextResponse.json({ ok: true, ...result, reels, analytics }, { headers });
   } catch (error) {
-    logError("cron_cleanup_failed", {}, error);
+    logFailure("cron_cleanup_failed", {}, error);
     return NextResponse.json({ error: { code: "internal" } }, { status: 500, headers });
   }
 }
@@ -66,7 +60,7 @@ export async function runCronJob(
   try {
     return NextResponse.json({ ok: true, ...(await job()) }, { headers });
   } catch (error) {
-    logError("cron_job_failed", { job: name }, error);
+    logFailure("cron_job_failed", { job: name }, error);
     return NextResponse.json({ error: { code: "internal" } }, { status: 500, headers });
   }
 }

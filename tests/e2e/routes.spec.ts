@@ -14,7 +14,13 @@ for (const route of pageRoutes) {
     // Streamed routes (leaderboards, home featured) first show a loading fallback.
     await expect(page.locator("main [role=status]", { hasText: /^Loading/ })).toHaveCount(0);
     const mainText = (await page.locator("main").innerText()).trim();
-    expect(mainText.length).toBeGreaterThan(150);
+    if (route.startsWith("/admin")) {
+      // Signed out, the admin area redirects to its sign-in form.
+      await expect(page).toHaveURL(/\/admin\/login$/);
+      await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+    } else {
+      expect(mainText.length).toBeGreaterThan(150);
+    }
 
     await page.waitForLoadState("networkidle");
     expect(errors).toEqual([]);

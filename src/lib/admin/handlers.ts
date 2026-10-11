@@ -16,7 +16,7 @@ import {
   type AdminDeps,
   type AdminIdentity,
 } from "./service";
-import { logError } from "@/lib/server/log";
+import { logFailure } from "@/lib/server/log";
 import { cancelRender, requestRender, retryRender, type ReelDeps } from "@/lib/reels/service";
 import { LocalVideoStore, reelStorageConfig } from "@/lib/reels/storage";
 import { thresholdsSchema } from "@/lib/reels/thresholds";
@@ -68,7 +68,7 @@ function withErrors(name: string, handler: () => Promise<NextResponse>): Promise
     if (error instanceof BadRequest) return fail("invalid_request", error.message, 400);
     if (error instanceof UnsupportedMedia)
       return fail("unsupported_media_type", "Send JSON (Content-Type: application/json).", 415);
-    logError("admin_api_error", { route: name }, error);
+    logFailure("admin_api_error", { route: name }, error);
     return fail("internal", "Something went wrong. Try again.", 500);
   });
 }
@@ -476,7 +476,7 @@ export async function adminRoute(
   try {
     defaultAdminApi ??= createAdminApi(adminDeps());
   } catch (error) {
-    logError("admin_config_error", { route: name }, error);
+    logFailure("admin_config_error", { route: name }, error);
     return fail("internal", "Something went wrong. Try again.", 500);
   }
   return run(defaultAdminApi);

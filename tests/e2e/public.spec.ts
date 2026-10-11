@@ -24,7 +24,15 @@ async function completeViaApi(baseURL: string): Promise<Character> {
     expect(start.status()).toBe(201);
     const done = await ctx.post("/api/sessions/current/complete");
     expect(done.ok()).toBe(true);
-    return (await done.json()).session.character as Character;
+    const body = await done.json();
+    if (body.session.character) return body.session.character as Character;
+    // An Antihero (rules v2) completes only after its Save/Destroy choice.
+    expect(body.session.pendingChoice).toBe("antihero_path");
+    const chosen = await ctx.post("/api/sessions/current/antihero-path", {
+      data: { path: "save" },
+    });
+    expect(chosen.ok()).toBe(true);
+    return (await chosen.json()).session.character as Character;
   } finally {
     await ctx.dispose();
   }
@@ -88,6 +96,8 @@ test.describe("shared character page (full journey)", () => {
     baseURL,
     browserName,
   }) => {
+    // Eleven paced reveals plus sharing and two more page loads.
+    test.setTimeout(150_000);
     if (browserName === "chromium") {
       await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     }

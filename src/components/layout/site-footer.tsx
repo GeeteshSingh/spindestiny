@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { footerNav, siteConfig } from "@/config/site";
+import { loadBusiness } from "@/lib/server/business";
 import { Container } from "../ui/container";
 import { Wordmark } from "./wordmark";
 
 export function SiteFooter() {
+  const b = loadBusiness();
   return (
     <footer className="mt-24 border-t border-line/60 bg-night-deep">
       <Container className="grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1fr]">
@@ -32,9 +34,25 @@ export function SiteFooter() {
         ))}
       </Container>
       <Container className="border-t border-line/40 py-6 text-sm text-ink-faint">
-        <p>
-          {siteConfig.name} is in development. Operator details will be published here before
-          launch.
+        <p data-testid="footer-operator">
+          {b.operatorName ? `${siteConfig.name} is run by ${b.operatorName}.` : null}{" "}
+          {b.supportEmail ? (
+            <>
+              Questions or problems:{" "}
+              <a href={`mailto:${b.supportEmail}`} className="underline underline-offset-4">
+                {b.supportEmail}
+              </a>
+              .
+            </>
+          ) : (
+            <>
+              See the{" "}
+              <Link href="/contact" className="underline underline-offset-4">
+                contact page
+              </Link>
+              .
+            </>
+          )}
         </p>
       </Container>
     </footer>

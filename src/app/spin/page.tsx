@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { wheelPresentation } from "@/components/spin/presentation";
 import { SpinExperience } from "@/components/spin/spin-experience";
 import { loadBusiness, upiLink } from "@/lib/server/business";
+import { qrCode } from "@/lib/server/upi-qr";
 import { PageHeader } from "@/components/ui/page-header";
 import { SESSION_COOKIE } from "@/lib/api/handlers";
 
@@ -25,7 +26,9 @@ export default async function SpinPage() {
       <SpinExperience
         wheels={wheelPresentation()}
         hasSessionCookie={hasSessionCookie}
-        support={donation ? { donation, link: upiLink(donation) } : null}
+        support={
+          donation ? { donation, link: upiLink(donation), qr: qrCode(upiLink(donation)) } : null
+        }
       />
     </>
   );

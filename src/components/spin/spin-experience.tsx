@@ -5,6 +5,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AdSlot } from "@/components/ads/ad-slot";
 import { CharacterCard } from "@/components/character/character-card";
 import { SupportSection } from "@/components/legal/support-section";
+import type { Donation } from "@/lib/server/business";
+import type { QrCode } from "@/lib/server/upi-qr";
 import { Button } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { Notice } from "@/components/ui/notice";
@@ -104,7 +106,7 @@ export function SpinExperience({
   /** Injected in tests (fake audio). */
   soundFactory?: () => Sound;
   /** Optional voluntary UPI support, shown after a completed reveal (Phase 7). */
-  support?: { donation: { upiId: string; recipient: string }; link: string } | null;
+  support?: { donation: Donation; link: string; qr: QrCode } | null;
 }) {
   const client = useMemo(() => api ?? createSpinApi(), [api]);
   const { state, run, pause, revealAll, chooseAntiheroPath, animationFinished, reload } =
@@ -362,7 +364,7 @@ export function SpinExperience({
             </div>
             {support ? (
               <div className="mt-8">
-                <SupportSection donation={support.donation} link={support.link} />
+                <SupportSection donation={support.donation} link={support.link} qr={support.qr} />
               </div>
             ) : null}
           </section>

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ConfigError } from "./diagnose";
 
 /** Placeholder secret for local development only. Production refuses to start without a real one. */
 const DEVELOPMENT_SECRET = "insecure-development-only-secret-change-me-0000000000";
@@ -36,14 +37,34 @@ export type ServerConfig = {
 export function loadServerConfig(
   env: Record<string, string | undefined> = process.env
 ): ServerConfig {
-  const parsed = envSchema.parse(env);
+  const result = envSchema.safeParse(env);
+  if (!result.success) {
+    // Name the variables only; never echo their values.
+    // Report every invalid variable (names only), so one problem can't hide another.
+    const names = [...new Set(result.error.issues.map((i) => String(i.path[0] ?? "?")))];
+    const others = names.filter((n) => n !== "APP_HMAC_SECRET");
+    const also = others.length > 0 ? ` Also invalid: ${others.join(", ")}.` : "";
+    if (names.includes("APP_HMAC_SECRET"))
+      throw new ConfigError(
+        "config_hmac_secret_invalid",
+        `APP_HMAC_SECRET must be at least 32 characters.${also}`
+      );
+    throw new ConfigError("config_invalid", `Invalid configuration: ${names.join(", ")}.`);
+  }
+  const parsed = result.data;
   const production = parsed.NODE_ENV === "production";
 
   if (production && !parsed.APP_HMAC_SECRET) {
-    throw new Error("APP_HMAC_SECRET must be set (at least 32 characters) in production.");
+    throw new ConfigError(
+      "config_hmac_secret_invalid",
+      "APP_HMAC_SECRET must be set (at least 32 characters) in production."
+    );
   }
   if (Boolean(parsed.UPSTASH_REDIS_REST_URL) !== Boolean(parsed.UPSTASH_REDIS_REST_TOKEN)) {
-    throw new Error("Set both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, or neither.");
+    throw new ConfigError(
+      "config_upstash_incomplete",
+      "Set both UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN, or neither."
+    );
   }
 
   return {

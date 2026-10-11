@@ -6,7 +6,7 @@ import { getDb } from "@/lib/db";
 import { CURRENT_RULES } from "@/lib/generation/rules";
 import type { LeaderboardPosition } from "@/lib/leaderboard/cursor";
 import { leaderboardRank, listLeaderboard, type Board } from "@/lib/leaderboard/query";
-import { logError } from "@/lib/server/log";
+import { logFailure } from "@/lib/server/log";
 
 /**
  * Server-only data access for the public pages (character page, leaderboards, home).
@@ -72,5 +72,5 @@ export async function publicOrigin(): Promise<string> {
 
 /** Logs a failure without request data, tokens or stack traces (same policy as the API). */
 export function logPageError(page: string, error: unknown) {
-  logError("page_error", { page }, error);
+  logFailure("page_error", { page }, error);
 }

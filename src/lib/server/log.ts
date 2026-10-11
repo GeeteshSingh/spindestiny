@@ -1,3 +1,5 @@
+import { diagnosticCode } from "./diagnose";
+
 /**
  * Server error logging without personal data (Phase 8). Only an event name, a few fixed
  * context fields and a redacted, truncated error message are logged: emails, IP addresses
@@ -18,6 +20,14 @@ export function redact(text: string): string {
     .replace(IPV4, "[ip]")
     .replace(TOKEN, "[token]")
     .slice(0, 300);
+}
+
+/**
+ * Like logError, plus a stable reason code (e.g. config_database_url_missing,
+ * db_schema_missing) so failures are diagnosable from logs without any values.
+ */
+export function logFailure(event: string, context: Record<string, string>, error: unknown) {
+  logError(event, { ...context, reason: diagnosticCode(error) }, error);
 }
 
 export function logError(event: string, context: Record<string, string> = {}, error?: unknown) {

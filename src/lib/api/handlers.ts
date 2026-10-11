@@ -23,7 +23,7 @@ import {
   type SessionAttribution,
 } from "@/lib/sessions/service";
 import { allWheelIds, type WheelId } from "@/lib/sessions/view";
-import { logError, logWarning } from "@/lib/server/log";
+import { logFailure, logWarning } from "@/lib/server/log";
 
 export const SESSION_COOKIE = "sd_session";
 export type ApiDeps = ServiceDeps;
@@ -84,7 +84,7 @@ function withErrors(route: string, handler: () => Promise<NextResponse>): Promis
   return handler().catch((error: unknown) => {
     if (error instanceof BadRequest) return fail("invalid_request", error.message, 400);
     // Log the route and message only: never tokens, IPs or bodies.
-    logError("api_error", { route }, error);
+    logFailure("api_error", { route }, error);
     return fail("internal", "Something went wrong. Try again.", 500);
   });
 }
@@ -287,7 +287,7 @@ export async function route(
   try {
     api = getApi();
   } catch (error) {
-    logError("api_config_error", { route: name }, error);
+    logFailure("api_config_error", { route: name }, error);
     return fail("internal", "Something went wrong. Try again.", 500);
   }
   return run(api);

@@ -179,7 +179,7 @@ export default function HomePage() {
             ))}
           </ol>
           <p className="mt-10 max-w-[60ch] text-ink-muted">
-            Results are decided on our server, not in your browser, and the odds will be published.{" "}
+            Results are decided on our server, not in your browser, and every odd is published.{" "}
             <Link href="/how-it-works" className="font-bold text-hero underline underline-offset-4">
               Read the full rules
             </Link>

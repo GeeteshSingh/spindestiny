@@ -1,5 +1,6 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
+import { ConfigError } from "./server/diagnose";
 
 const globalForPrisma = globalThis as unknown as { spinDestinyPrisma?: PrismaClient };
 
@@ -7,7 +8,8 @@ const globalForPrisma = globalThis as unknown as { spinDestinyPrisma?: PrismaCli
 export function getDb(): PrismaClient {
   if (!globalForPrisma.spinDestinyPrisma) {
     const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) throw new Error("DATABASE_URL is not set.");
+    if (!connectionString)
+      throw new ConfigError("config_database_url_missing", "DATABASE_URL is not set.");
     globalForPrisma.spinDestinyPrisma = new PrismaClient({
       adapter: new PrismaPg({ connectionString }),
     });

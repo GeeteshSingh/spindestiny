@@ -22,11 +22,21 @@ export default defineConfig({
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
   },
-  // Chromium always; Firefox on request (E2E_FIREFOX=1, needs `npx playwright install firefox`).
+  // Chromium always. On request: Firefox (E2E_FIREFOX=1), WebKit (E2E_WEBKIT=1) and
+  // mobile devices (E2E_MOBILE=1: Pixel 7 on Chromium, iPhone 14 on WebKit).
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     ...(process.env.E2E_FIREFOX === "1"
       ? [{ name: "firefox", use: { ...devices["Desktop Firefox"] } }]
+      : []),
+    ...(process.env.E2E_WEBKIT === "1"
+      ? [{ name: "webkit", use: { ...devices["Desktop Safari"] } }]
+      : []),
+    ...(process.env.E2E_MOBILE === "1"
+      ? [
+          { name: "mobile-chromium", use: { ...devices["Pixel 7"] } },
+          { name: "mobile-webkit", use: { ...devices["iPhone 14"] } },
+        ]
       : []),
   ],
   // Tests run against the production build: `npm run build` first.

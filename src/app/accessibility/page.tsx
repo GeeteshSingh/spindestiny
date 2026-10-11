@@ -23,7 +23,8 @@ export default function AccessibilityPage() {
       <h2>What we do today</h2>
       <ul>
         <li>
-          Every page can be navigated with a keyboard, with a visible focus outline and a skip link.
+          Pages are built to be used with a keyboard alone, with a visible focus outline and a
+          skip-to-content link.
         </li>
         <li>
           Text and controls are designed to meet AA colour-contrast ratios against the dark
@@ -34,10 +35,11 @@ export default function AccessibilityPage() {
           Decorative artwork is hidden from screen readers; information is never shown by colour
           alone.
         </li>
+        <li>Layouts are designed to work from small phones (320 pixels wide) to wide screens.</li>
         <li>
-          Layouts are tested at widths from 320 to 1440 pixels and reflow when text is enlarged.
+          Automated accessibility checks run on the main pages and game components during
+          development.
         </li>
-        <li>Automated accessibility checks run against every page.</li>
       </ul>
 
       <h2>Known limitations</h2>
@@ -46,8 +48,9 @@ export default function AccessibilityPage() {
         its comment are announced to screen readers. The automatic sequence can be paused at any
         time, and &ldquo;Skip to the end&rdquo; shows every remaining result at once. Sound is
         optional and can be turned off. With reduced motion turned on, results appear without the
-        spinning animation. The automated reveal has not yet been checked with a full screen-reader
-        review.
+        spinning animation. We haven&apos;t yet completed a manual review with screen readers, at
+        200% zoom or on a range of real devices; until we have, there may be barriers we don&apos;t
+        know about.
       </p>
 
       <h2>Reporting a barrier</h2>

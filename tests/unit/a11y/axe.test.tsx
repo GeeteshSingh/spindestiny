@@ -6,6 +6,7 @@ import { LoginForm } from "@/components/admin/admin-actions";
 import { ConsentBanner, ConsentPreferences } from "@/components/legal/consent";
 import { ContactForm } from "@/components/legal/contact-form";
 import { SupportSection } from "@/components/legal/support-section";
+import { qrCode } from "@/lib/server/upi-qr";
 import { AntiheroChoice } from "@/components/spin/antihero-choice";
 import { wheelPresentation } from "@/components/spin/presentation";
 import { SpinExperience } from "@/components/spin/spin-experience";
@@ -72,7 +73,8 @@ describe("axe (WCAG 2.0–2.2 A/AA, jsdom)", () => {
       <SupportSection
         key="u"
         donation={{ upiId: "op@okbank", recipient: "Op" }}
-        link="upi://pay?pa=op%40okbank"
+        link="upi://pay?pa=op@okbank&cu=INR"
+        qr={qrCode("upi://pay?pa=op@okbank&cu=INR")}
       />,
     ],
   ])("%s has no violations", async (_label, element) => {

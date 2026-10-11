@@ -2,80 +2,85 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DocumentPage } from "@/components/layout/document-page";
 import { OperatorFact } from "@/components/legal/operator-fact";
+import { siteConfig } from "@/config/site";
+import { optionalCategories } from "@/lib/consent";
 import { loadBusiness } from "@/lib/server/business";
 
 export const metadata: Metadata = {
   title: "Terms",
-  description: "The rules for using SpinDestiny.",
+  description: "The ground rules for playing SpinDestiny.",
 };
 
 export default function TermsPage() {
   const b = loadBusiness();
+  const ads = optionalCategories().includes("advertising");
   return (
     <DocumentPage
       title="Terms of use"
-      draft
+      policy
       effectiveDate={b.policyEffectiveDate}
-      lead="The ground rules for playing SpinDestiny."
+      legalReviewCompleted={b.legalReviewCompleted}
+      lead="The ground rules. Shorter than a villain's monologue, we promise."
     >
       <h2>Who we are</h2>
       <p>
-        SpinDestiny is operated by <OperatorFact value={b.operatorName} />. By using the site you
-        agree to these terms. Nothing here limits rights you have under consumer law that can&apos;t
+        SpinDestiny is run by <OperatorFact value={b.operatorName} />. By using the site you agree
+        to these terms. Nothing here takes away rights you have under consumer law that can&apos;t
         be waived.
       </p>
 
       <h2>Who can use it</h2>
       <p>
-        SpinDestiny is a fictional, free game without accounts. It is intended for a general
-        audience; if you are under the age at which you can agree to online terms where you live,
-        use it with a parent&apos;s or guardian&apos;s permission. (Age requirements are pending
-        legal review.)
+        SpinDestiny is intended for people aged {siteConfig.minimumAge} and over; please don&apos;t
+        use it if you&apos;re younger. We don&apos;t verify ages, and there are no accounts,
+        sign-ups or parental-consent process.
       </p>
 
       <h2>The game is free and fictional</h2>
       <p>
-        Generating a character costs nothing. Characters are fictional, have no monetary value, and
+        Making a character costs nothing. Characters are fictional, have no monetary value, and
         can&apos;t be bought, sold, traded or exchanged for money or prizes. Any resemblance to real
-        people or existing characters is coincidental.
+        people or existing characters is coincidental (and, frankly, their problem).
       </p>
 
       <h2>How results are decided</h2>
       <p>
-        Our server decides every result using the rules published on{" "}
-        <Link href="/how-it-works">how it works</Link> and in the game rules, before anything is
-        shown. Paying, donating or watching ads never changes them. An antihero&apos;s Save or
-        Destroy choice is yours, is permanent, and doesn&apos;t change score or rank. We may publish
-        new rule versions; existing characters keep the rules they were created with and are never
-        rescored.
+        Our server decides every result from the published rules on{" "}
+        <Link href="/how-it-works">how it works</Link> before anything is shown to you. Nothing you
+        do or pay changes the odds. An antihero&apos;s Save or Destroy choice is yours, is permanent
+        and doesn&apos;t change score or rank. If the rules change, existing characters keep the
+        rules they were made with and are never rescored.
       </p>
 
       <h2>Names and public characters</h2>
       <p>
-        Character names are generated from our own word lists; you can&apos;t enter text. Completed
-        characters are public on their page and on leaderboards. The operator may also feature
-        completed characters in short videos on its own social media accounts (such as Instagram).
-        These videos show only the character and its results, never who created it.
+        Character names come from our own word lists; you can&apos;t type anything in. Finished
+        characters are public on their own page and on the leaderboards. We may also feature
+        finished characters in short videos on SpinDestiny&apos;s own social media accounts; those
+        show only the character and its results, never who made it.
       </p>
 
-      <h2>Acceptable use and moderation</h2>
+      <h2>Fair play and moderation</h2>
       <p>
         Don&apos;t tamper with results or leaderboards, automate requests, overload the service, try
-        to access the admin area, or misuse the report or contact forms. Moderators may hide
-        characters or restrict access to protect the service; you can report a character from its
-        page.
+        to get into the admin area, or misuse the report or contact options. Moderators may remove
+        characters or limit access to protect the service. You can report a character from its page.
       </p>
 
       <h2>Intellectual property</h2>
       <p>
         The site, its artwork, word lists and code belong to the operator or its licensors. You may
-        share links to your characters and screenshots of them for personal, non-commercial use.
+        share links to your characters, and screenshots of them, for personal, non-commercial use.
       </p>
 
-      <h2>Advertising and voluntary support</h2>
+      <h2>Money</h2>
       <p>
-        The site may show clearly labelled ads, only with consent where the law requires it. You may
-        choose to support the project via UPI; contributions are voluntary and unrelated to gameplay
+        {ads
+          ? "The site shows clearly labelled ads, only with your consent where the law requires it. "
+          : "SpinDestiny shows no ads. "}
+        {b.donation
+          ? "You may choose to support the project through UPI; contributions are voluntary and never affect gameplay "
+          : "We don't accept payments or contributions at the moment "}
         (see <Link href="/refund-policy">refunds and donations</Link>).
       </p>
 
@@ -83,14 +88,14 @@ export default function TermsPage() {
       <p>
         The service is provided as it is and may change or be unavailable at times. To the extent
         the law allows, we aren&apos;t liable for losses arising from its use; nothing excludes
-        liability that can&apos;t legally be excluded. We will post changes to these terms here with
-        their effective date.
+        liability that can&apos;t legally be excluded. We&apos;ll post changes to these terms here
+        with their effective date.
       </p>
 
       <h2>Complaints and governing law</h2>
       <p>
-        Contact us via the <Link href="/contact">contact page</Link>; grievance officer:{" "}
-        <OperatorFact value={b.grievanceOfficer} />. Governing law:{" "}
+        Contact us via the <Link href="/contact">contact page</Link>
+        {b.grievanceOfficer ? <>; grievance officer: {b.grievanceOfficer}</> : null}. Governing law:{" "}
         <OperatorFact value={b.governingLaw} />.
       </p>
     </DocumentPage>

@@ -7,7 +7,8 @@ import { expect, test } from "@playwright/test";
  */
 
 const adsEnabled = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
-const upiConfigured = Boolean(process.env.UPI_ID && process.env.UPI_RECIPIENT_NAME);
+// Donations are on by default (operator's UPI ID in site config) unless switched off.
+const upiConfigured = process.env.DONATIONS_ENABLED !== "false";
 
 async function finishCharacter(page: import("@playwright/test").Page) {
   await page.goto("/spin");
@@ -69,14 +70,17 @@ test("an ad blocker doesn't break the game", async ({ page, context }) => {
   await expect(page.getByTestId("ad-slot")).toHaveCount(0, { timeout: 15_000 });
 });
 
-test("the donation action is a plain UPI link, hidden when not configured", async ({ page }) => {
+test("the donation action is a plain UPI link with a QR code, hidden when switched off", async ({
+  page,
+}) => {
   await finishCharacter(page);
   const section = page.getByTestId("support-section");
   if (!upiConfigured) {
     await expect(section).toHaveCount(0);
     return;
   }
-  const link = section.getByRole("link", { name: "Support via UPI" });
+  const link = section.getByRole("link", { name: "Open in a UPI app" });
   await expect(link).toHaveAttribute("href", /^upi:\/\/pay\?/);
   expect(await link.getAttribute("href")).not.toContain("am=");
+  await expect(section.getByTestId("upi-qr")).toBeVisible();
 });

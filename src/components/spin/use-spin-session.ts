@@ -41,7 +41,7 @@ export function errorMessage(error: ApiError): string {
         ? `Too many requests in a short time. Try again in ${error.retryAfterSeconds} seconds.`
         : "Too many requests in a short time. Try again shortly.";
     case "server":
-      return "Something went wrong on our side. Try again.";
+      return "The game server couldn't complete that just now. Anything already revealed is saved, so try again in a minute. If it keeps happening, the site is having a problem on our side.";
     case "conflict":
       return "That didn't match your character's progress. Reload the page to continue.";
     default:

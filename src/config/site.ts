@@ -1,7 +1,14 @@
 export const siteConfig = {
   name: "SpinDestiny",
   description:
-    "A free fantasy character generator. Spin the wheels, discover whether you become a hero or a villain, and share what you get.",
+    "A free fantasy character generator. Spin eleven wheels, find out whether fate made you a hero, a villain or an antihero, and share what you get.",
+  /** Minimum age to use the site (operator decision, 2026-10-11). */
+  minimumAge: 13,
+  /**
+   * The operator's UPI ID for optional, voluntary support (operator decision, 2026-10-11).
+   * Overridden by UPI_ID; switched off with DONATIONS_ENABLED=false.
+   */
+  donationUpiId: "geetesh@axis",
 } as const;
 
 export type NavLink = { href: string; label: string };
