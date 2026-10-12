@@ -92,6 +92,7 @@ function cookieOf(response: NextResponse): string | undefined {
 async function start(init: Init & { key?: string } = {}) {
   const response = await api.startSession(
     request("POST", "/api/sessions", {
+      body: { playerName: "Test Player" },
       ...init,
       headers: { "idempotency-key": init.key ?? randomUUID(), ...init.headers },
     })
@@ -145,10 +146,20 @@ describe("POST /api/sessions", () => {
     expect(JSON.stringify(sessions)).not.toContain(cookie!);
   });
 
+  it("stores the normalised display name with the new character (ADR-036)", async () => {
+    const { status } = await start({ body: { playerName: "  Ravi \t  K  " } });
+    expect(status).toBe(201);
+    const [character] = await testDb.prisma.character.findMany();
+    expect(character!.playerName).toBe("Ravi K");
+  });
+
   it("sets Secure on the cookie in production", async () => {
     const prodApi = makeApi({}, { NODE_ENV: "production", APP_HMAC_SECRET: "p".repeat(32) });
     const response = await prodApi.startSession(
-      request("POST", "/api/sessions", { headers: { "idempotency-key": randomUUID() } })
+      request("POST", "/api/sessions", {
+        body: { playerName: "Test Player" },
+        headers: { "idempotency-key": randomUUID() },
+      })
     );
     expect(response.cookies.get(SESSION_COOKIE)!.secure).toBe(true);
   });
@@ -230,20 +241,30 @@ describe("POST /api/sessions", () => {
     expect(await testDb.prisma.generationSession.count()).toBe(0);
   });
 
-  it.each([[{ score: 680 }], [{ strength: 100, rarity: "legendary" }], ["not json"]])(
-    "rejects client-supplied fields %j with 400 and creates nothing",
-    async (body) => {
-      const response = await api.startSession(
-        request("POST", "/api/sessions", { body, headers: { "idempotency-key": randomUUID() } })
-      );
-      expect(response.status).toBe(400);
-      expect(await testDb.prisma.generationSession.count()).toBe(0);
-    }
-  );
+  it.each([
+    [undefined],
+    [{}],
+    [{ playerName: "" }],
+    [{ playerName: "x" }],
+    [{ playerName: "Admin" }],
+    [{ playerName: "f u c k" }],
+    [{ playerName: "<script>" }],
+    [{ playerName: "Ok Name", score: 680 }],
+    [{ score: 680 }],
+    [{ strength: 100, rarity: "legendary" }],
+    ["not json"],
+  ])("rejects client-supplied fields %j with 400 and creates nothing", async (body) => {
+    const response = await api.startSession(
+      request("POST", "/api/sessions", { body, headers: { "idempotency-key": randomUUID() } })
+    );
+    expect(response.status).toBe(400);
+    expect(await testDb.prisma.generationSession.count()).toBe(0);
+  });
 
   it("rejects cross-site requests with 403", async () => {
     const response = await api.startSession(
       request("POST", "/api/sessions", {
+        body: { playerName: "Test Player" },
         headers: { "idempotency-key": randomUUID(), origin: "https://evil.example" },
       })
     );
@@ -613,7 +634,7 @@ describe("leaderboards", () => {
     await seedCompleted(1);
     const { body } = await json(await api.leaderboard(request("GET", "/api/leaderboards")));
     expect(Object.keys(body.entries[0]).sort()).toEqual(
-      ["alignment", "createdAt", "id", "name", "rank", "rarity", "score"].sort()
+      ["alignment", "createdAt", "id", "name", "playerName", "rank", "rarity", "score"].sort()
     );
   });
 

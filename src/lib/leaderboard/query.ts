@@ -10,6 +10,7 @@ export type LeaderboardEntry = {
   rank: number;
   id: string;
   name: string;
+  playerName: string | null;
   alignment: AlignmentId;
   rarity: string;
   score: number;
@@ -106,7 +107,15 @@ export async function listLeaderboard(
     where,
     orderBy: [{ score: "desc" }, { createdAt: "asc" }, { id: "asc" }],
     take: input.limit + 1,
-    select: { id: true, name: true, alignment: true, rarity: true, score: true, createdAt: true },
+    select: {
+      id: true,
+      name: true,
+      playerName: true,
+      alignment: true,
+      rarity: true,
+      score: true,
+      createdAt: true,
+    },
   });
   const page = rows.slice(0, input.limit);
   const firstRank = input.cursor
@@ -118,6 +127,7 @@ export async function listLeaderboard(
       rank: firstRank + i,
       id: row.id,
       name: row.name,
+      playerName: row.playerName,
       alignment: fromDbAlignment(row.alignment),
       rarity: row.rarity.toLowerCase(),
       score: row.score,

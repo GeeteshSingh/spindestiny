@@ -19,12 +19,12 @@ export default function Image() {
         flexDirection: "column",
         justifyContent: "center",
         padding: "0 90px",
-        background: "#0a0e1f",
-        color: "#e8eaf6",
+        background: "#0c0b09",
+        color: "#efe7d6",
         fontFamily: "sans-serif",
       }}
     >
-      <div style={{ display: "flex", fontSize: 40, color: "#a9b0d3" }}>{siteConfig.name}</div>
+      <div style={{ display: "flex", fontSize: 40, color: "#bfb49e" }}>{siteConfig.name}</div>
       <div
         style={{ display: "flex", fontSize: 76, fontWeight: 700, marginTop: 16, lineHeight: 1.1 }}
       >
@@ -47,7 +47,7 @@ export default function Image() {
           </div>
         ))}
       </div>
-      <div style={{ display: "flex", fontSize: 28, color: "#a9b0d3", marginTop: 44 }}>
+      <div style={{ display: "flex", fontSize: 28, color: "#bfb49e", marginTop: 44 }}>
         Free to play. Every result decided by the server.
       </div>
     </div>,

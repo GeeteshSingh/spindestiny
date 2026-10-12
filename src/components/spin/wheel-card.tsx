@@ -87,16 +87,15 @@ export function WheelCard({
       data-wheel={wheel.id}
       data-status={state.status}
       className={cn(
-        "flex flex-col gap-4 rounded-card border bg-surface p-5",
-        isStat ? "border-hero/25" : "border-villain/25",
-        state.status === "revealed" && (isStat ? "border-hero/60" : "border-villain/60")
+        "flex flex-col gap-3 border-t-2 pt-4",
+        state.status === "revealed" ? "border-ink-muted" : "border-line"
       )}
     >
       <div className="flex items-center gap-3">
         <span
           className={cn(
-            "flex size-10 shrink-0 items-center justify-center rounded-full",
-            isStat ? "bg-hero-soft text-hero" : "bg-villain-soft text-villain"
+            "flex size-8 shrink-0 items-center justify-center",
+            isStat ? "text-ink-muted" : "text-ink"
           )}
         >
           {Icon ? (

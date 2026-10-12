@@ -178,6 +178,8 @@ export async function startSession(
     ip: string;
     /** Owner analytics (ADR-035): stored with a new session only; never affects the game. */
     attribution?: SessionAttribution | null;
+    /** Validated display name (ADR-036), stored with a new character only. */
+    playerName?: string | null;
   }
 ): Promise<StartResult> {
   const current = await findByToken(deps, input.cookieToken);
@@ -249,6 +251,7 @@ export async function startSession(
             create: {
               id: characterId,
               name: generated.name,
+              playerName: input.playerName ?? null,
               alignment: toDbAlignment(generated.alignment),
               ...generated.stats,
               powerId: generated.traits.power.optionId,

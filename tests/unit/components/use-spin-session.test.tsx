@@ -49,8 +49,8 @@ describe("useSpinSession de-duplicates calls made in the same tick (before any r
       useSpinSession(client, { reducedMotion: () => true, hasSessionCookie: false })
     );
     act(() => {
-      void result.current.start();
-      void result.current.start();
+      void result.current.start("Test Player");
+      void result.current.start("Test Player");
     });
     expect(client.start).toHaveBeenCalledTimes(1);
     await act(async () =>
@@ -67,7 +67,7 @@ describe("useSpinSession de-duplicates calls made in the same tick (before any r
       useSpinSession(client, { reducedMotion: () => true, hasSessionCookie: false })
     );
     await act(async () => {
-      await result.current.start();
+      await result.current.start("Test Player");
     });
     expect(client.start).not.toHaveBeenCalled();
     expect(result.current.state.phase).toBe("no-session");

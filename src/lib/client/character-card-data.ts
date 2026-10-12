@@ -17,6 +17,7 @@ export function pathLabel(path: "save" | "destroy"): string {
 export function toCharacterCardData(character: PublicCharacter): CharacterCardData {
   return {
     name: character.name,
+    playerName: character.playerName,
     alignment: character.alignment,
     rarity: capitalize(character.rarity),
     rarityTier: character.rarity,

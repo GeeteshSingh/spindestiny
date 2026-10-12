@@ -12,7 +12,7 @@ export function PageHeader({
 }) {
   return (
     <Container className="pt-12 pb-8 sm:pt-16">
-      <h1 className="font-display text-4xl leading-[1.05] font-bold text-balance text-ink sm:text-5xl lg:text-6xl">
+      <h1 className="font-display text-4xl leading-[1] text-balance text-ink sm:text-5xl lg:text-7xl">
         {title}
       </h1>
       {lead ? <p className="mt-4 max-w-[60ch] text-lg text-ink-muted">{lead}</p> : null}

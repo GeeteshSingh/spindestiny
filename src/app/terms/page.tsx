@@ -54,10 +54,14 @@ export default function TermsPage() {
 
       <h2>Names and public characters</h2>
       <p>
-        Character names come from our own word lists; you can&apos;t type anything in. Finished
-        characters are public on their own page and on the leaderboards. We may also feature
-        finished characters in short videos on SpinDestiny&apos;s own social media accounts; those
-        show only the character and its results, never who made it.
+        Character names come from our own word lists. Before your first spin you choose a display
+        name, which is shown publicly with every character you make, on its page and on the
+        leaderboards. Use a nickname rather than your full real name, and don&apos;t pick a name
+        that is offensive, impersonates someone or looks official. We may block names, and
+        moderators may hide a character together with its display name. Finished characters are
+        public. We may also feature finished characters in short videos on SpinDestiny&apos;s own
+        social media accounts; those show only the character and its results, never who made it or
+        their display name.
       </p>
 
       <h2>Fair play and moderation</h2>

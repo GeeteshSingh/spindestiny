@@ -32,7 +32,10 @@ test("login → hide a character → it leaves the leaderboard → restore", asy
   test.skip(!email || !password, "E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD not set");
   // A completed character via the public API.
   const ctx = await request.newContext({ baseURL });
-  await ctx.post("/api/sessions", { headers: { "idempotency-key": randomUUID() } });
+  await ctx.post("/api/sessions", {
+    headers: { "idempotency-key": randomUUID() },
+    data: { playerName: "E2E Player" },
+  });
   const done = await (await ctx.post("/api/sessions/current/complete")).json();
   let character = done.session.character;
   if (!character) {

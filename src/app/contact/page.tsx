@@ -5,6 +5,7 @@ import { ContactForm } from "@/components/legal/contact-form";
 import { OperatorFact } from "@/components/legal/operator-fact";
 import { Notice } from "@/components/ui/notice";
 import { loadMailConfig } from "@/lib/contact/service";
+import { siteConfig } from "@/config/site";
 import { loadBusiness } from "@/lib/server/business";
 
 export const metadata: Metadata = {
@@ -29,15 +30,26 @@ export default function ContactPage() {
               Email us at <a href={`mailto:${b.supportEmail}`}>{b.supportEmail}</a>.
             </>
           ) : (
-            <>Contact details are being set up. Please check back soon.</>
+            <>
+              There&apos;s no contact form or public email address yet. You can find{" "}
+              {b.operatorName} on{" "}
+              <a href={siteConfig.operator.githubUrl} rel="me noopener">
+                GitHub
+              </a>
+              .
+            </>
           )}
         </Notice>
       )}
 
       <h2>Operator</h2>
       <ul>
+        <li>Operator: {b.operatorName}</li>
         <li>
-          Operator: <OperatorFact value={b.operatorName} />
+          GitHub:{" "}
+          <a href={siteConfig.operator.githubUrl} rel="me noopener">
+            {siteConfig.operator.githubUrl.replace("https://", "")}
+          </a>
         </li>
         <li>
           Address: <OperatorFact value={b.operatorAddress} />

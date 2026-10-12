@@ -25,7 +25,7 @@ export function AlignmentBadge({ alignment }: { alignment: Alignment }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-bold",
+        "inline-flex items-center gap-1.5 rounded-control border px-2 py-0.5 text-sm font-bold",
         tone
       )}
     >
@@ -53,7 +53,7 @@ export function RarityBadge({ children, tier }: { children: ReactNode; tier?: Ra
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-full border px-3 py-1 text-sm font-bold",
+        "inline-flex items-center rounded-control border px-2 py-0.5 text-sm font-bold",
         tier ? rarityTones[tier] : "border-gold/50 bg-gold-soft text-gold"
       )}
     >

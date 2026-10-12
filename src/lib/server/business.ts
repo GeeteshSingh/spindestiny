@@ -39,7 +39,7 @@ const schema = z.object({
 });
 
 export type Business = {
-  operatorName: string | null;
+  operatorName: string;
   operatorAddress: string | null;
   supportEmail: string | null;
   supportPhone: string | null;
@@ -83,7 +83,6 @@ export function loadBusiness(env: Record<string, string | undefined> = process.e
   const need = (key: string, label: string) => {
     if (!values[key]) launchBlockers.push(label);
   };
-  need("OPERATOR_NAME", "Operator legal name (OPERATOR_NAME)");
   need("OPERATOR_ADDRESS", "Operator contact address (OPERATOR_ADDRESS)");
   need("SUPPORT_EMAIL", "Support email (SUPPORT_EMAIL)");
   need("GRIEVANCE_OFFICER_NAME", "Grievance officer name (GRIEVANCE_OFFICER_NAME)");
@@ -93,7 +92,7 @@ export function loadBusiness(env: Record<string, string | undefined> = process.e
   for (const key of invalid) launchBlockers.push(`Invalid value for ${key}`);
 
   return {
-    operatorName: values.OPERATOR_NAME ?? null,
+    operatorName: values.OPERATOR_NAME ?? siteConfig.operator.name,
     operatorAddress: values.OPERATOR_ADDRESS ?? null,
     supportEmail: values.SUPPORT_EMAIL ?? null,
     supportPhone: values.SUPPORT_PHONE ?? null,

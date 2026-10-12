@@ -71,6 +71,8 @@ model Character {
   sessionId    String             @unique @db.Uuid
   session      GenerationSession  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   name         String
+  /// Display name the player chose before spinning (ADR-036); null for older characters.
+  playerName   String?
   alignment    Alignment
   strength     Int
   speed        Int

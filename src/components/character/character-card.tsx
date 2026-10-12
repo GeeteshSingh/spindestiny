@@ -6,6 +6,8 @@ import { StatBar } from "./stat-bar";
 
 export type CharacterCardData = {
   name: string;
+  /** The display name of the player who spun it (ADR-036); absent for older characters. */
+  playerName?: string | null;
   alignment: Alignment;
   rarity: string;
   /** Server-assigned tier for styling; the text label is always shown. */
@@ -40,11 +42,7 @@ export function CharacterCard({
   return (
     <article
       aria-labelledby="character-name"
-      className={cn(
-        "overflow-hidden rounded-card border bg-surface shadow-[0_30px_80px_-30px_rgb(0_0_0/0.8)]",
-        border,
-        className
-      )}
+      className={cn("overflow-hidden rounded-card border bg-surface", border, className)}
     >
       <div className="grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
         <div className="relative">
@@ -66,6 +64,11 @@ export function CharacterCard({
           >
             {character.name}
           </Heading>
+          {character.playerName ? (
+            <p className="mt-1 text-ink-muted" data-testid="player-name">
+              Spun by <span className="font-bold text-ink">{character.playerName}</span>
+            </p>
+          ) : null}
           {character.path ? (
             <p className="mt-2 font-bold text-ink" data-testid="antihero-path">
               {character.path}

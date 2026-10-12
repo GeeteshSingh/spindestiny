@@ -6,6 +6,7 @@ export function entry(rank: number, overrides: Partial<LeaderboardEntry> = {}): 
     rank,
     id: rank.toString(36).padStart(12, "0"),
     name: `Character Number ${rank}`,
+    playerName: null,
     alignment: rank % 2 ? "hero" : "villain",
     rarity: "uncommon",
     score: 500 - rank,
@@ -17,6 +18,7 @@ export function entry(rank: number, overrides: Partial<LeaderboardEntry> = {}): 
 export const publicCharacter: PublicCharacter = {
   id: "0a1b2c3d4e5f",
   name: "Magister Sorrel the Riddle-Keeper",
+  playerName: "Night Owl",
   alignment: "villain",
   antiheroPath: null,
   rarity: "uncommon",

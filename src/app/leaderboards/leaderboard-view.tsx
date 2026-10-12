@@ -24,17 +24,17 @@ const tabs: { board: Board; href: string; label: string; icon: typeof Trophy }[]
 const copy: Record<Board, { title: string; lead: string; empty: string }> = {
   all: {
     title: "Leaderboards",
-    lead: "Every published character, heroes and villains together, ranked by final score.",
+    lead: "Every finished character, heroes, villains and antiheroes together, ranked by final score.",
     empty: "No characters have been ranked yet.",
   },
   heroes: {
     title: "Hero leaderboard",
-    lead: "Heroes only, ranked by final score.",
+    lead: "Heroes only, ranked by final score. Antiheroes are ranked on All characters.",
     empty: "No heroes have been ranked yet.",
   },
   villains: {
     title: "Villain leaderboard",
-    lead: "Villains only, ranked by final score.",
+    lead: "Villains only, ranked by final score. Antiheroes are ranked on All characters.",
     empty: "No villains have been ranked yet.",
   },
 };
@@ -147,7 +147,7 @@ export function LeaderboardSkeleton() {
         Loading leaderboard…
       </p>
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} aria-hidden className="h-20 rounded-card border border-line bg-surface" />
+        <div key={i} aria-hidden className="h-20 border-b border-line" />
       ))}
     </div>
   );
@@ -156,7 +156,7 @@ export function LeaderboardSkeleton() {
 export function BoardTabs({ board }: { board: Board }) {
   return (
     <nav aria-label="Leaderboard views" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
-      <ul className="inline-flex gap-1 rounded-control border border-line bg-night-deep p-1">
+      <ul className="flex w-max min-w-full gap-4 border-b border-line sm:gap-6">
         {tabs.map((tab) => {
           const active = tab.board === board;
           const Icon = tab.icon;
@@ -166,8 +166,10 @@ export function BoardTabs({ board }: { board: Board }) {
                 href={tab.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "inline-flex min-h-11 items-center gap-2 rounded-[0.6rem] px-4 font-bold whitespace-nowrap transition-colors",
-                  active ? "bg-surface-raised text-ink" : "text-ink-muted hover:text-ink"
+                  "-mb-px inline-flex min-h-11 items-center gap-2 border-b-2 font-bold whitespace-nowrap transition-colors",
+                  active
+                    ? "border-accent text-ink"
+                    : "border-transparent text-ink-muted hover:text-ink"
                 )}
               >
                 <Icon aria-hidden className="size-4" />

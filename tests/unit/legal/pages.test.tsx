@@ -7,6 +7,7 @@ import { SESSION_COOKIE } from "@/lib/api/handlers";
 import { CONSENT_COOKIE } from "@/lib/consent";
 import { COOKIE_INVENTORY } from "@/lib/legal/cookie-inventory";
 import { SOUND_STORAGE_KEY } from "@/components/spin/use-sound";
+import { PLAYER_NAME_STORAGE_KEY } from "@/lib/players/display-name";
 import { SupportSection } from "@/components/legal/support-section";
 import { ContactForm } from "@/components/legal/contact-form";
 
@@ -163,7 +164,13 @@ describe("legal pages render real content", () => {
 describe("cookie inventory matches what the code stores", () => {
   it("lists exactly the cookies and storage keys in use", () => {
     expect(COOKIE_INVENTORY.map((r) => r.name).sort()).toEqual(
-      [SESSION_COOKIE, ADMIN_COOKIE, CONSENT_COOKIE, SOUND_STORAGE_KEY].sort()
+      [
+        SESSION_COOKIE,
+        ADMIN_COOKIE,
+        CONSENT_COOKIE,
+        SOUND_STORAGE_KEY,
+        PLAYER_NAME_STORAGE_KEY,
+      ].sort()
     );
   });
 
@@ -319,14 +326,20 @@ describe("site footer", () => {
     vi.stubEnv("OPERATOR_NAME", "");
     vi.stubEnv("SUPPORT_EMAIL", "");
     const empty = render(<SiteFooter />);
-    expect(empty.getByTestId("footer-operator")).toHaveTextContent("See the contact page.");
+    expect(empty.getByTestId("footer-operator")).toHaveTextContent(
+      "SpinDestiny is run by Geetesh Singh (GitHub). See the contact page."
+    );
+    expect(empty.getByRole("link", { name: "GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/GeeteshSingh"
+    );
     expect(empty.container.textContent).not.toMatch(/in development|before launch/);
     empty.unmount();
     vi.stubEnv("OPERATOR_NAME", "Example Operator");
     vi.stubEnv("SUPPORT_EMAIL", "support@example.test");
     const set = render(<SiteFooter />);
     expect(set.getByTestId("footer-operator")).toHaveTextContent(
-      "SpinDestiny is run by Example Operator. Questions or problems: support@example.test."
+      "SpinDestiny is run by Example Operator (GitHub). Questions or problems: support@example.test."
     );
   });
 });
@@ -421,5 +434,46 @@ describe("share image", () => {
       "Villain 40%",
       "Antihero 20%",
     ]);
+  });
+});
+
+describe("about and contact show the owner's confirmed details only", () => {
+  const clear = () => {
+    for (const key of ["OPERATOR_NAME", "SUPPORT_EMAIL", "SMTP_HOST", "OPERATOR_ADDRESS"])
+      vi.stubEnv(key, "");
+  };
+
+  it("about names Geetesh Singh, links the public GitHub profile and has no placeholders", async () => {
+    clear();
+    const mod = (await import(/* @vite-ignore */ "@/app/about/page")) as {
+      default: () => React.ReactElement;
+    };
+    const view = render(mod.default());
+    const text = view.container.textContent!;
+    expect(text).toContain("made and run by Geetesh Singh, a data engineer and web developer");
+    expect(text).not.toMatch(/to be confirmed|lorem|placeholder|example\.com/i);
+    expect(within(view.container).getByRole("link", { name: "GitHub" })).toHaveAttribute(
+      "href",
+      "https://github.com/GeeteshSingh"
+    );
+    // The SpinDestiny repository is private: never linked.
+    expect(view.container.innerHTML).not.toContain("github.com/GeeteshSingh/");
+  });
+
+  it("contact offers GitHub and invents no email, LinkedIn or setup placeholder", async () => {
+    clear();
+    const mod = (await import(/* @vite-ignore */ "@/app/contact/page")) as {
+      default: () => React.ReactElement;
+    };
+    const view = render(mod.default());
+    const html = view.container.innerHTML;
+    expect(view.container.textContent).toContain("Operator: Geetesh Singh");
+    expect(view.container.textContent).not.toContain("being set up");
+    expect(html).not.toMatch(/mailto:|linkedin|twitter\.com|x\.com\//i);
+    const links = within(view.container)
+      .getAllByRole("link")
+      .map((a) => a.getAttribute("href"))
+      .filter((h) => h?.startsWith("http"));
+    expect(new Set(links)).toEqual(new Set(["https://github.com/GeeteshSingh"]));
   });
 });

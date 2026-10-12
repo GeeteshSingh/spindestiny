@@ -653,3 +653,36 @@ Values are read from server configuration with these defaults, validated at star
   - always `204`, and errors never surface.
 - **Retention:** 400 days by default. Counters are deleted and session attribution cleared by the daily cron.
 - **Access:** server-rendered admin page behind middleware and `requireAdmin()`. No API exposes the report (enforced by a test).
+
+## ADR-036: Player display names (2026-10-12)
+
+- **Decision (owner):** players must choose a display name before their first spin. It is public: shown as "Spun by …" on the character page, on leaderboards and in the admin list. Character names stay generated.
+- **Validation (server, `src/lib/players/display-name.ts`):**
+  - NFKC-normalised, trimmed, with single spaces;
+  - 2–24 characters: letters (any script), digits, spaces and `. _ ' -`, starting and ending with a letter or digit;
+  - a short blocklist of abuse terms (English and Hindi, look-alike digits folded) plus reserved names such as admin or SpinDestiny.
+  - The client runs the same check for instant feedback; the API rejects anything else with `400`.
+- **Storage:**
+  - `Character.playerName` (nullable; additive migration `20261019000000_player_name`; CHECK on length and trimming). It is fixed at creation, and older characters have none.
+  - The last name used is kept in local storage (`sd-player-name`, disclosed in the cookie policy) for convenience only.
+- **API:**
+  - `POST /api/sessions` now requires `{"playerName": string}` (it previously took no body).
+  - `playerName` is added to the public character and leaderboard entries (additive).
+  - Reels and share images don't include it.
+- **Moderation:** admins can search by player name and hide a character, which hides its name too.
+- **Privacy:** the privacy policy, terms, cookie inventory and data map are updated. Players are told to use a nickname.
+
+## ADR-037: Grimoire design system (2026-10-12)
+
+Owner-directed redesign: a premium dark-fantasy look, near-black surfaces, warm ivory type and restrained lime. Phase one covers the design tokens plus the Home, Spin and Leaderboards layouts. The other pages pick up the tokens and await layout review.
+
+- **Colour:**
+  - Surfaces: soot `#0c0b09`, char `#15130f` and `#1e1b16`, with smoked-bronze rules.
+  - Ink: ivory `#efe7d6`, plus muted and faint tones; all reach at least 4.5:1 on every surface.
+  - Lime `#c4e05a` is the only accent: the primary action, focus, the wheel pointer and the active tab.
+  - Heroes are argent, villains ember; gold stays reserved for rarity.
+- **Type:** IM Fell English for display (one weight, `font-synthesis: none`), Atkinson Hyperlegible for body text.
+- **Form:**
+  - 4–6px radii; hairline rules instead of floating cards; no glow gradients, glassmorphism or drop shadows.
+  - The leaderboard is a ledger, the featured characters a podium, and the decorative wheel an engraved astrolabe.
+- **Unchanged:** game mechanics, odds (40/40/20), scoring, API contracts (apart from the additive `playerName`, ADR-036) and the reel video template, which is versioned separately.

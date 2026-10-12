@@ -103,6 +103,7 @@ describe("findPublicCharacter", () => {
         "createdAt",
         "id",
         "name",
+        "playerName",
         "rarity",
         "rulesVersion",
         "score",

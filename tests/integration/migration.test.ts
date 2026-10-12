@@ -211,6 +211,7 @@ describe("migration on a fresh database", () => {
       "20261016000000_publishing",
       "20261017000000_reaction_thresholds",
       "20261018000000_owner_analytics",
+      "20261019000000_player_name",
     ]);
     expect(rows.every((r) => r.finished_at !== null)).toBe(true);
   });

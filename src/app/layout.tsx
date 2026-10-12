@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible, Grenze } from "next/font/google";
+import { Atkinson_Hyperlegible, IM_Fell_English } from "next/font/google";
 import { AnalyticsBeacon } from "@/components/analytics/analytics-beacon";
 import { SiteFooter } from "@/components/layout/site-footer";
 import { ConsentBanner } from "@/components/legal/consent";
@@ -9,10 +9,11 @@ import { siteConfig } from "@/config/site";
 import { analyticsConfig } from "@/lib/analytics/config";
 import "./globals.css";
 
-const grenze = Grenze({
-  variable: "--font-grenze",
+const fell = IM_Fell_English({
+  variable: "--font-fell",
   subsets: ["latin"],
-  weight: ["500", "700"],
+  weight: "400",
+  style: ["normal", "italic"],
   display: "swap",
 });
 
@@ -30,6 +31,8 @@ export const metadata: Metadata = {
     template: `%s | ${siteConfig.name}`,
   },
   description: siteConfig.description,
+  authors: [{ name: siteConfig.operator.name, url: siteConfig.operator.githubUrl }],
+  creator: siteConfig.operator.name,
   openGraph: {
     siteName: siteConfig.name,
     type: "website",
@@ -39,7 +42,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0a0e1f",
+  themeColor: "#0c0b09",
   colorScheme: "dark",
 };
 
@@ -47,7 +50,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html
       lang="en"
-      className={`${grenze.variable} ${atkinson.variable}`}
+      className={`${fell.variable} ${atkinson.variable}`}
       // Lets Next.js turn off the smooth scrolling (globals.css) during route changes.
       data-scroll-behavior="smooth"
     >

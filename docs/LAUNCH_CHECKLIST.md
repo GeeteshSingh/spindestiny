@@ -34,7 +34,7 @@
 
 | Item                                                            | Status                                                            |
 | --------------------------------------------------------------- | ----------------------------------------------------------------- |
-| Legal operator name configured (`OPERATOR_NAME`)                | BLOCKED (operator)                                                |
+| Legal operator name configured (`OPERATOR_NAME`)                | DONE: "Geetesh Singh" in site config (2026-10-12)                 |
 | Business contact address (`OPERATOR_ADDRESS`)                   | BLOCKED (operator)                                                |
 | Support email (`SUPPORT_EMAIL`)                                 | BLOCKED (operator)                                                |
 | Grievance contact (`GRIEVANCE_OFFICER_NAME`, `GRIEVANCE_EMAIL`) | BLOCKED (operator)                                                |

@@ -35,7 +35,15 @@ export function SiteFooter() {
       </Container>
       <Container className="border-t border-line/40 py-6 text-sm text-ink-faint">
         <p data-testid="footer-operator">
-          {b.operatorName ? `${siteConfig.name} is run by ${b.operatorName}.` : null}{" "}
+          {siteConfig.name} is run by {b.operatorName} (
+          <a
+            href={siteConfig.operator.githubUrl}
+            rel="me noopener"
+            className="underline underline-offset-4"
+          >
+            GitHub
+          </a>
+          ).{" "}
           {b.supportEmail ? (
             <>
               Questions or problems:{" "}

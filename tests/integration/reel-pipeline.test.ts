@@ -177,6 +177,7 @@ async function play(seed: number, visitor: Record<string, string> = {}) {
   const started = await api.startSession(
     new NextRequest(`${ORIGIN}/api/sessions`, {
       method: "POST",
+      body: JSON.stringify({ playerName: "Test Player" }),
       headers: { origin: ORIGIN, "idempotency-key": randomUUID(), ...visitor },
     })
   );

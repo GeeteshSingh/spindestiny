@@ -15,6 +15,8 @@ export type PublicTrait = { optionId: string; label: string; tier: TierId };
 export type PublicCharacter = {
   id: string;
   name: string;
+  /** The display name the player chose (ADR-036); null for characters made before names. */
+  playerName: string | null;
   alignment: AlignmentId;
   /** The player's choice, for Antiheroes only (ADR-026); null otherwise. */
   antiheroPath: AntiheroPathId | null;
@@ -65,6 +67,7 @@ export function toPublicCharacter(rules: GameRules, character: Character): Publi
   return {
     id: character.id,
     name: character.name,
+    playerName: character.playerName,
     alignment: fromDbAlignment(character.alignment),
     antiheroPath: fromDbPath(character.antiheroPath),
     rarity: character.rarity.toLowerCase() as RarityId,

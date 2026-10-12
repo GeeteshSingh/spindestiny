@@ -86,7 +86,10 @@ async function signIn(password = PASSWORD, ip?: string) {
 }
 async function completedCharacter(): Promise<string> {
   const started = await game.startSession(
-    request("POST", "/api/sessions", { headers: { "idempotency-key": randomUUID() } })
+    request("POST", "/api/sessions", {
+      body: { playerName: "Test Player" },
+      headers: { "idempotency-key": randomUUID() },
+    })
   );
   const token = started.cookies.get(SESSION_COOKIE)!.value;
   const headers = { origin: ORIGIN, cookie: `${SESSION_COOKIE}=${token}` };

@@ -1,10 +1,10 @@
 import type { Alignment } from "../ui/badge";
 
-/** Existing palette: hero cyan, villain violet, antihero neutral (gold is for rarity). */
+/** Grimoire palette (ADR-037): hero argent, villain ember, antihero bone (gold is for rarity). */
 export const CREST_COLOURS: Record<Alignment, { main: string; soft: string }> = {
-  hero: { main: "#22d3ee", soft: "#0e3a4a" },
-  villain: { main: "#a78bfa", soft: "#2d1f5c" },
-  antihero: { main: "#a9b0d3", soft: "#1b2347" },
+  hero: { main: "#a9c7d8", soft: "#1b2429" },
+  villain: { main: "#e08c66", soft: "#2c1a12" },
+  antihero: { main: "#bfb49e", soft: "#1e1b16" },
 };
 
 /** Original placeholder artwork: an alignment crest. Replaced by character art in a later phase. */
@@ -19,18 +19,12 @@ export function CharacterCrest({
   const { main, soft } = CREST_COLOURS[alignment];
   return (
     <svg aria-hidden viewBox="0 0 200 200" className={className}>
-      <defs>
-        <radialGradient id={`crest-glow-${alignment}`} cx="50%" cy="40%" r="60%">
-          <stop offset="0%" stopColor={main} stopOpacity="0.35" />
-          <stop offset="100%" stopColor={main} stopOpacity="0" />
-        </radialGradient>
-      </defs>
       <rect width="200" height="200" fill={soft} />
-      <rect width="200" height="200" fill={`url(#crest-glow-${alignment})`} />
+      <circle cx="100" cy="100" r="88" fill="none" stroke={main} strokeOpacity="0.25" />
       {/* Shield */}
       <path
         d="M100 28 152 46v46c0 34-22 60-52 78-30-18-52-44-52-78V46z"
-        fill="#0a0e1f"
+        fill="#0c0b09"
         stroke={main}
         strokeWidth="3"
       />
@@ -48,7 +42,7 @@ export function CharacterCrest({
           fill={main}
         />
       )}
-      <circle cx="100" cy="158" r="4" fill="#e0b354" />
+      <circle cx="100" cy="158" r="4" fill="#d9b65f" />
     </svg>
   );
 }

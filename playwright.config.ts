@@ -21,6 +21,17 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: "retain-on-failure",
+    // A returning player: the display name (ADR-036) is remembered on this device, so the
+    // flows can spin straight away. display-name.spec covers a first visit without one.
+    storageState: {
+      cookies: [],
+      origins: [
+        {
+          origin: `http://localhost:${PORT}`,
+          localStorage: [{ name: "sd-player-name", value: "E2E Player" }],
+        },
+      ],
+    },
   },
   // Chromium always. On request: Firefox (E2E_FIREFOX=1), WebKit (E2E_WEBKIT=1) and
   // mobile devices (E2E_MOBILE=1: Pixel 7 on Chromium, iPhone 14 on WebKit).

@@ -25,56 +25,81 @@ export function DestinyWheel({
   wheelClassName?: string;
 }) {
   const step = 360 / wheels.length;
+  // Engraved scale: a fine tick every 3°, a long one at each wheel boundary.
+  const ticks = Array.from({ length: 120 }, (_, i) => i * 3);
   return (
     <div aria-hidden className={cn("relative aspect-square", className)}>
       <svg
         viewBox={`0 0 ${SIZE} ${SIZE}`}
         className={cn("size-full", drift && "motion-safe:animate-wheel-drift", wheelClassName)}
       >
-        <defs>
-          <radialGradient id="dw-hub" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#1b2347" />
-            <stop offset="100%" stopColor="#0a0e1f" />
-          </radialGradient>
-        </defs>
-        <circle cx={C} cy={C} r={OUTER + 6} fill="none" stroke="#3d4a85" strokeWidth="1" />
+        <circle cx={C} cy={C} r={OUTER + 8} className="fill-night-deep stroke-line-strong" />
+        <circle
+          cx={C}
+          cy={C}
+          r={OUTER + 3}
+          className="fill-none stroke-ink-faint"
+          strokeWidth="0.6"
+        />
+        {ticks.map((angle) => {
+          const major = angle % step === 0;
+          const a = polar(OUTER + 3, angle);
+          const b = polar(OUTER - (major ? 10 : 4), angle);
+          return (
+            <line
+              key={angle}
+              x1={roundCoord(a.x)}
+              y1={roundCoord(a.y)}
+              x2={roundCoord(b.x)}
+              y2={roundCoord(b.y)}
+              className={major ? "stroke-ink-muted" : "stroke-line-strong"}
+              strokeWidth={major ? 1.2 : 0.8}
+            />
+          );
+        })}
         {wheels.map((wheel, i) => {
           const start = i * step;
-          const isStat = wheel.kind === "stat";
           const Icon = wheelIcons[wheel.id];
-          const mid = polar((OUTER + INNER) / 2, start + step / 2);
+          const mid = polar((OUTER - 12 + INNER) / 2, start + step / 2);
           return (
             <g key={wheel.id}>
               <path
-                d={ringSegmentPath(C, C, OUTER, INNER, start + 0.8, start + step - 0.8)}
-                fill={isStat ? "#0e3a4a" : "#2d1f5c"}
-                stroke={isStat ? "#22d3ee" : "#a78bfa"}
-                strokeOpacity="0.55"
-                strokeWidth="1.2"
+                d={ringSegmentPath(C, C, OUTER - 12, INNER, start + 0.6, start + step - 0.6)}
+                className={
+                  i % 2 === 0 ? "fill-surface stroke-line" : "fill-surface-raised stroke-line"
+                }
+                strokeWidth="1"
               />
               {Icon ? (
                 <Icon
-                  x={roundCoord(mid.x - 14)}
-                  y={roundCoord(mid.y - 14)}
-                  width={28}
-                  height={28}
-                  color={isStat ? "#22d3ee" : "#a78bfa"}
-                  strokeWidth={1.6}
+                  x={roundCoord(mid.x - 13)}
+                  y={roundCoord(mid.y - 13)}
+                  width={26}
+                  height={26}
+                  className={wheel.kind === "stat" ? "text-ink-muted" : "text-ink"}
+                  strokeWidth={1.4}
                 />
               ) : null}
             </g>
           );
         })}
-        <circle cx={C} cy={C} r={INNER - 8} fill="url(#dw-hub)" stroke="#3d4a85" />
-        <circle cx={C} cy={C} r={18} fill="none" stroke="#e0b354" strokeWidth="2" />
-        <circle cx={C} cy={C} r={5} fill="#e0b354" />
+        <circle cx={C} cy={C} r={INNER - 6} className="fill-night stroke-line-strong" />
+        <circle
+          cx={C}
+          cy={C}
+          r={INNER - 18}
+          className="fill-none stroke-line"
+          strokeDasharray="2 5"
+        />
+        <circle cx={C} cy={C} r={16} className="fill-none stroke-ink-faint" strokeWidth="1.2" />
+        <circle cx={C} cy={C} r={4} className="fill-ink" />
       </svg>
-      {/* Fixed pointer — stays put while the wheel drifts. */}
+      {/* Fixed pointer — stays put while the wheel turns. The one place lime decorates. */}
       <svg
         viewBox="0 0 24 24"
         className="absolute top-0 left-1/2 w-[7%] -translate-x-1/2 -translate-y-1/3"
       >
-        <path d="M12 22 3 4h18z" fill="#e0b354" />
+        <path d="M12 22 4 3h16z" className="fill-accent stroke-night-deep" strokeWidth="1" />
       </svg>
     </div>
   );

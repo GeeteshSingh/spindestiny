@@ -82,7 +82,7 @@ export function RouletteStage({
   return (
     <div
       className={cn(
-        "flex flex-col items-center gap-4 rounded-card border bg-night-deep p-6 text-center sm:p-8",
+        "flex flex-col items-center gap-4 rounded-card border bg-night-deep p-6 text-center sm:p-10",
         final && (spinning || waiting) ? "border-line-strong" : "border-line"
       )}
       style={motion}
@@ -90,7 +90,7 @@ export function RouletteStage({
     >
       <DestinyWheel
         drift={false}
-        className="w-40 sm:w-48"
+        className="w-52 sm:w-64"
         wheelClassName={cn((spinning || waiting) && "motion-safe:animate-roulette")}
       />
       <p className="text-sm font-bold tracking-wide text-ink-muted">

@@ -99,7 +99,10 @@ async function json(response: NextResponse | Response) {
 async function start(alignmentDraw?: number, which = api) {
   if (alignmentDraw !== undefined) forced.draw = alignmentDraw;
   const response = await which.startSession(
-    request("POST", "/api/sessions", { headers: { "idempotency-key": randomUUID() } })
+    request("POST", "/api/sessions", {
+      body: { playerName: "Test Player" },
+      headers: { "idempotency-key": randomUUID() },
+    })
   );
   return {
     cookie: response.cookies.get(SESSION_COOKIE)?.value,

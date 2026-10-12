@@ -110,36 +110,39 @@ export function useSpinSession(
     if (hasSessionCookie) void load();
   }, [load, hasSessionCookie]);
 
-  const start = useCallback(async (): Promise<boolean> => {
-    if (inflight.current.has("start")) return false;
-    const phase = stateRef.current.phase;
-    if (phase === "loading" || phase === "starting") return false;
-    inflight.current.add("start");
-    dispatch({ type: "start-requested" });
-    try {
-      idempotencyKey.current ??= crypto.randomUUID();
-    } catch {
-      // Only available in secure contexts (HTTPS or localhost).
+  const start = useCallback(
+    async (playerName: string): Promise<boolean> => {
+      if (inflight.current.has("start")) return false;
+      const phase = stateRef.current.phase;
+      if (phase === "loading" || phase === "starting") return false;
+      inflight.current.add("start");
+      dispatch({ type: "start-requested" });
+      try {
+        idempotencyKey.current ??= crypto.randomUUID();
+      } catch {
+        // Only available in secure contexts (HTTPS or localhost).
+        inflight.current.delete("start");
+        dispatch({
+          type: "start-failed",
+          message:
+            "Your browser couldn't start a secure session. Use an up-to-date browser over HTTPS.",
+        });
+        return false;
+      }
+      const result = await api.start(idempotencyKey.current, playerName);
       inflight.current.delete("start");
-      dispatch({
-        type: "start-failed",
-        message:
-          "Your browser couldn't start a secure session. Use an up-to-date browser over HTTPS.",
-      });
+      if (!mounted.current) return false;
+      if (result.ok) {
+        idempotencyKey.current = null;
+        dispatch({ type: "start-succeeded", session: result.data.session });
+        return true;
+      }
+      // Keep the key: retrying this start must reuse it.
+      dispatch({ type: "start-failed", message: errorMessage(result.error) });
       return false;
-    }
-    const result = await api.start(idempotencyKey.current);
-    inflight.current.delete("start");
-    if (!mounted.current) return false;
-    if (result.ok) {
-      idempotencyKey.current = null;
-      dispatch({ type: "start-succeeded", session: result.data.session });
-      return true;
-    }
-    // Keep the key: retrying this start must reuse it.
-    dispatch({ type: "start-failed", message: errorMessage(result.error) });
-    return false;
-  }, [api]);
+    },
+    [api]
+  );
 
   const reveal = useCallback(
     async (wheel: WheelId) => {
@@ -206,14 +209,18 @@ export function useSpinSession(
    * One click runs everything: starts a session if needed, then the automatic sequence.
    * Also "Continue" after a refresh, a pause or a failed request.
    */
-  const run = useCallback(async () => {
-    const phase = stateRef.current.phase;
-    if (phase === "no-session" || phase === "expired") {
-      if (!(await start())) return false;
-    }
-    dispatch({ type: "sequence-started" });
-    return true;
-  }, [start]);
+  const run = useCallback(
+    async (playerName?: string) => {
+      const { phase, character } = stateRef.current;
+      // A finished character ("Create another character") also needs a new session.
+      if (phase === "no-session" || phase === "expired" || character) {
+        if (playerName === undefined || !(await start(playerName))) return false;
+      }
+      dispatch({ type: "sequence-started" });
+      return true;
+    },
+    [start]
+  );
 
   const pause = useCallback(() => dispatch({ type: "sequence-paused" }), []);
 

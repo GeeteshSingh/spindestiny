@@ -14,10 +14,7 @@ export function StatBar({
       <dt className="text-ink-muted">{label}</dt>
       <dd className="font-bold text-ink tabular-nums">{value}</dd>
       <dd aria-hidden className="mt-1.5 h-2 basis-full overflow-hidden rounded-full bg-night">
-        <div
-          className="h-full rounded-full bg-gradient-to-r from-villain-strong to-hero"
-          style={{ width: `${pct}%` }}
-        />
+        <div className="h-full bg-ink-muted" style={{ width: `${pct}%` }} />
       </dd>
     </div>
   );

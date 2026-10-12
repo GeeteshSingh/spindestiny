@@ -109,6 +109,7 @@ async function play(
   const started = await api.startSession(
     new NextRequest(`${ORIGIN}/api/sessions`, {
       method: "POST",
+      body: JSON.stringify({ playerName: "Test Player" }),
       headers: { origin: ORIGIN, "idempotency-key": randomUUID(), "x-real-ip": "203.0.113.5" },
     })
   );
@@ -206,6 +207,7 @@ describe("event recording", () => {
     const started = await api.startSession(
       new NextRequest(`${ORIGIN}/api/sessions`, {
         method: "POST",
+        body: JSON.stringify({ playerName: "Test Player" }),
         headers: { origin: ORIGIN, "idempotency-key": randomUUID() },
       })
     );

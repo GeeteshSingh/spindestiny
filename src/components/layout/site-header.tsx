@@ -32,7 +32,7 @@ export function SiteHeader() {
   const links = primaryNav.filter((l) => l.href !== "/spin");
 
   return (
-    <header className="sticky top-0 z-40 border-b border-line/60 bg-night/85 backdrop-blur-md">
+    <header className="sticky top-0 z-40 border-b border-line bg-night">
       <Container className="flex h-16 items-center justify-between gap-4">
         <Wordmark />
 
@@ -76,7 +76,7 @@ export function SiteHeader() {
         id={menuId}
         aria-label="Main"
         hidden={!open}
-        className="border-t border-line/60 bg-night md:hidden"
+        className="border-t border-line bg-night md:hidden"
       >
         <Container className="py-4">
           <ul className="flex flex-col gap-1">

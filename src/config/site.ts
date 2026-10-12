@@ -9,6 +9,17 @@ export const siteConfig = {
    * Overridden by UPI_ID; switched off with DONATIONS_ENABLED=false.
    */
   donationUpiId: "geetesh@axis",
+  /**
+   * The person behind SpinDestiny (owner-confirmed, 2026-10-12). The name can be overridden
+   * by OPERATOR_NAME. The GitHub URL is the owner's public profile; the SpinDestiny
+   * repository is private, so it is never linked. The background paraphrases the owner's
+   * own public GitHub bio. No email, LinkedIn or other profile is published until confirmed.
+   */
+  operator: {
+    name: "Geetesh Singh",
+    githubUrl: "https://github.com/GeeteshSingh",
+    background: "a data engineer and web developer with an interest in DevOps and cybersecurity",
+  },
 } as const;
 
 export type NavLink = { href: string; label: string };

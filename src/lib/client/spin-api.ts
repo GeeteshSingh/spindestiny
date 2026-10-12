@@ -125,15 +125,17 @@ export function createSpinApi({
     getCurrent: () =>
       request<SessionResponse>("/api/sessions/current", { method: "GET", headers: {} }),
     /** `idempotencyKey` must come from crypto.randomUUID() and live in memory only. */
-    start: (idempotencyKey: string) => {
+    start: (idempotencyKey: string, playerName: string) => {
       // Owner analytics (ADR-035): where this visit came from; null when analytics is off.
       const attribution = attributionHeader();
       return request<StartResponse>("/api/sessions", {
         method: "POST",
         headers: {
           "Idempotency-Key": idempotencyKey,
+          ...jsonHeaders,
           ...(attribution ? { "X-SD-Attribution": attribution } : {}),
         },
+        body: JSON.stringify({ playerName }),
       });
     },
     reveal: (wheel: WheelId) =>

@@ -24,6 +24,7 @@ import {
 } from "@/lib/sessions/service";
 import { allWheelIds, type WheelId } from "@/lib/sessions/view";
 import { logFailure, logWarning } from "@/lib/server/log";
+import { checkDisplayName, DISPLAY_NAME_MESSAGES } from "@/lib/players/display-name";
 
 export const SESSION_COOKIE = "sd_session";
 export type ApiDeps = ServiceDeps;
@@ -79,6 +80,8 @@ async function readJson(request: NextRequest): Promise<unknown> {
 /** Endpoints that take no input accept no body or `{}` — never scores, stats or rarity. */
 const emptyBody = z.union([z.undefined(), z.strictObject({})]);
 const idempotencyKey = z.uuid();
+/** POST /api/sessions takes only the player's display name (ADR-036). */
+const startBody = z.strictObject({ playerName: z.string().max(200) });
 
 function withErrors(route: string, handler: () => Promise<NextResponse>): Promise<NextResponse> {
   return handler().catch((error: unknown) => {
@@ -130,10 +133,12 @@ export function createApi(deps: ApiDeps) {
         if (isCrossSiteRequest(request)) return forbidden();
         const key = idempotencyKey.safeParse(request.headers.get("idempotency-key") ?? undefined);
         if (!key.success) throw new BadRequest("Idempotency-Key header must be a UUID.");
-        if (!emptyBody.safeParse(await readJson(request)).success) {
-          throw new BadRequest("This endpoint takes no body.");
-        }
+        const body = startBody.safeParse(await readJson(request));
+        if (!body.success) throw new BadRequest('The body must be {"playerName": string}.');
+        const name = checkDisplayName(body.data.playerName);
+        if (!name.ok) throw new BadRequest(DISPLAY_NAME_MESSAGES[name.problem]);
         const result = await startSession(deps, {
+          playerName: name.name,
           cookieToken: sessionToken(request),
           idempotencyKey: key.data,
           ip: clientIp(request),

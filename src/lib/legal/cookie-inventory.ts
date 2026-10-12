@@ -1,6 +1,7 @@
 import { ADMIN_COOKIE } from "@/lib/admin/service";
 import { CONSENT_COOKIE, CONSENT_MAX_AGE_DAYS } from "@/lib/consent";
 import { SESSION_COOKIE } from "@/lib/api/handlers";
+import { PLAYER_NAME_STORAGE_KEY } from "@/lib/players/display-name";
 
 /**
  * Every cookie and browser-storage item the site uses (Phase 7). The cookie policy renders
@@ -9,6 +10,7 @@ import { SESSION_COOKIE } from "@/lib/api/handlers";
  */
 
 export const SOUND_STORAGE_NAME = "sd-sound";
+export const PLAYER_NAME_STORAGE_NAME = PLAYER_NAME_STORAGE_KEY;
 
 export type Row = {
   name: string;
@@ -51,6 +53,15 @@ export const COOKIE_INVENTORY: Row[] = [
     kind: "Local storage",
     purpose:
       "Remembers your sound setting (on or off, casino or cinematic) on the spin page. Never sent to us.",
+    provider: "SpinDestiny (first party)",
+    duration: "Until you clear site data",
+    classification: "Functional, requested by you",
+  },
+  {
+    name: PLAYER_NAME_STORAGE_NAME,
+    kind: "Local storage",
+    purpose:
+      "Remembers the display name you last used, so you don't have to type it again. The name itself is sent only when you start a character.",
     provider: "SpinDestiny (first party)",
     duration: "Until you clear site data",
     classification: "Functional, requested by you",

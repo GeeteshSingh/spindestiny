@@ -12,20 +12,36 @@ const boxClass =
 
 export function FeaturedList({ entries }: { entries: LeaderboardEntry[] }) {
   return (
-    <ol className="grid gap-4 md:grid-cols-3" data-testid="featured-characters">
-      {entries.map((entry) => (
-        <li key={entry.id} className="overflow-hidden rounded-card border border-line bg-surface">
-          <CharacterCrest alignment={entry.alignment} className="aspect-[2/1] w-full" />
-          <div className="p-5">
+    <ol
+      className="grid gap-px overflow-hidden rounded-card border border-line bg-line md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+      data-testid="featured-characters"
+    >
+      {entries.map((entry, i) => (
+        <li
+          key={entry.id}
+          className={
+            i === 0
+              ? "grid gap-5 bg-surface p-6 sm:grid-cols-[9rem_minmax(0,1fr)] sm:p-8 md:row-span-2"
+              : "grid grid-cols-[4.5rem_minmax(0,1fr)] gap-4 bg-night p-5"
+          }
+        >
+          <CharacterCrest
+            alignment={entry.alignment}
+            className={i === 0 ? "size-28 rounded-control sm:size-36" : "size-18 rounded-control"}
+          />
+          <div className="min-w-0">
             <p className="text-sm text-ink-faint">
               Rank <span className="tabular-nums">{entry.rank}</span>
             </p>
             <Link
               href={`/characters/${entry.id}`}
-              className="mt-1 block font-display text-2xl font-bold text-ink [overflow-wrap:anywhere] underline-offset-4 hover:underline"
+              className={`mt-1 block font-display leading-tight text-ink [overflow-wrap:anywhere] underline-offset-4 hover:underline ${i === 0 ? "text-4xl" : "text-2xl"}`}
             >
               {entry.name}
             </Link>
+            {entry.playerName ? (
+              <p className="text-sm text-ink-muted">by {entry.playerName}</p>
+            ) : null}
             <div className="mt-3 flex flex-wrap items-center gap-2">
               <AlignmentBadge alignment={entry.alignment} />
               <RarityBadge tier={entry.rarity as RarityTier}>
@@ -70,7 +86,7 @@ export function FeaturedSkeleton() {
         Loading featured characters…
       </p>
       {[0, 1, 2].map((i) => (
-        <div key={i} aria-hidden className="h-72 rounded-card border border-line bg-surface" />
+        <div key={i} aria-hidden className="h-40 rounded-card border border-line bg-surface" />
       ))}
     </div>
   );

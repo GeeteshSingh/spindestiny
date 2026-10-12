@@ -36,6 +36,7 @@ export const results: Record<WheelId, WheelResult> = {
 export const character: PublicCharacter = {
   id: "0a1b2c3d4e5f",
   name: "Captain Ashveil the Unbending",
+  playerName: "Test Player",
   alignment: "villain",
   antiheroPath: null,
   rarity: "uncommon",

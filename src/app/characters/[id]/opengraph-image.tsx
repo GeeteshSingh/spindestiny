@@ -24,8 +24,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         width: "100%",
         height: "100%",
         display: "flex",
-        background: "#0a0e1f",
-        color: "#e8eaf6",
+        background: "#0c0b09",
+        color: "#efe7d6",
         fontFamily: "sans-serif",
       }}
     >
@@ -42,7 +42,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
         <svg width="260" height="300" viewBox="48 28 104 142">
           <path
             d="M100 28 152 46v46c0 34-22 60-52 78-30-18-52-44-52-78V46z"
-            fill="#0a0e1f"
+            fill="#0c0b09"
             stroke={accent}
             strokeWidth="3"
           />
@@ -71,8 +71,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           </span>
           <span
             style={{
-              color: gold ? "#e0b354" : "#e8eaf6",
-              border: `2px solid ${gold ? "#e0b354" : "#3d4a85"}`,
+              color: gold ? "#d9b65f" : "#efe7d6",
+              border: `2px solid ${gold ? "#d9b65f" : "#4a4336"}`,
               borderRadius: 999,
               padding: "6px 22px",
             }}
@@ -84,14 +84,14 @@ export default async function Image({ params }: { params: Promise<{ id: string }
           {character.name}
         </div>
         {character.antiheroPath ? (
-          <div style={{ display: "flex", fontSize: 32, color: "#e8eaf6" }}>
+          <div style={{ display: "flex", fontSize: 32, color: "#efe7d6" }}>
             {pathLabel(character.antiheroPath)}
           </div>
         ) : null}
-        <div style={{ display: "flex", fontSize: 36, color: "#a9b0d3" }}>
-          Score&nbsp;<span style={{ color: "#e8eaf6", fontWeight: 700 }}>{character.score}</span>
+        <div style={{ display: "flex", fontSize: 36, color: "#bfb49e" }}>
+          Score&nbsp;<span style={{ color: "#efe7d6", fontWeight: 700 }}>{character.score}</span>
         </div>
-        <div style={{ display: "flex", fontSize: 28, color: "#8a92bd", marginTop: 24 }}>
+        <div style={{ display: "flex", fontSize: 28, color: "#9a907c", marginTop: 24 }}>
           SpinDestiny
         </div>
       </div>

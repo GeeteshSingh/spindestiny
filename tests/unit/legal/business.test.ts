@@ -15,12 +15,14 @@ const full = {
 describe("operator details (Phase 7)", () => {
   it("reports every missing detail as a launch blocker and invents nothing", () => {
     const b = loadBusiness({});
-    expect(b.operatorName).toBeNull();
+    // The operator's name is owner-confirmed site config (overridable), never a blocker.
+    expect(b.operatorName).toBe("Geetesh Singh");
     expect(b.supportEmail).toBeNull();
     // Donations default to the operator's UPI ID from site config (not an operator detail).
     expect(b.donation).toEqual({ upiId: "geetesh@axis", recipient: null });
-    expect(b.launchBlockers).toHaveLength(7);
-    expect(b.launchBlockers.join(" ")).toMatch(/OPERATOR_NAME.*SUPPORT_EMAIL/s);
+    expect(b.launchBlockers).toHaveLength(6);
+    expect(b.launchBlockers.join(" ")).toMatch(/OPERATOR_ADDRESS.*SUPPORT_EMAIL/s);
+    expect(b.launchBlockers.join(" ")).not.toContain("OPERATOR_NAME");
   });
 
   it("uses configured values and has no blockers when complete", () => {

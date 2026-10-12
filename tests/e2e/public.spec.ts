@@ -20,7 +20,10 @@ const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 async function completeViaApi(baseURL: string): Promise<Character> {
   const ctx = await request.newContext({ baseURL });
   try {
-    const start = await ctx.post("/api/sessions", { headers: { "idempotency-key": randomUUID() } });
+    const start = await ctx.post("/api/sessions", {
+      headers: { "idempotency-key": randomUUID() },
+      data: { playerName: "E2E Player" },
+    });
     expect(start.status()).toBe(201);
     const done = await ctx.post("/api/sessions/current/complete");
     expect(done.ok()).toBe(true);
@@ -139,14 +142,19 @@ test.describe("shared character page (full journey)", () => {
     expect(await fresh.cookies()).toEqual([]);
 
     // 7–8: follow the side-board rank link and find the character in the right board/order.
-    const side = db.alignment === "HERO" ? "heroes" : "villains";
-    const other = side === "heroes" ? "villains" : "heroes";
+    // Antiheroes (rules v2) are ranked only on the combined board.
+    const side = ({ HERO: "heroes", VILLAIN: "villains", ANTIHERO: "all" } as const)[
+      db.alignment as "HERO" | "VILLAIN" | "ANTIHERO"
+    ];
+    const others = (["heroes", "villains"] as const).filter((b) => b !== side);
     await visitor
       .getByTestId("character-facts")
       .getByRole("link", { name: /^Rank \d+/ })
       .last()
       .click();
-    await expect(visitor).toHaveURL(new RegExp(`/leaderboards/${side}$`));
+    await expect(visitor).toHaveURL(
+      new RegExp(side === "all" ? "/leaderboards$" : `/leaderboards/${side}$`)
+    );
     await settled(visitor);
     let row = visitor.locator(`li[data-character-id="${db.id}"]`);
     for (let i = 0; i < 20 && (await row.count()) === 0; i++) {
@@ -158,7 +166,11 @@ test.describe("shared character page (full journey)", () => {
       row = visitor.locator(`li[data-character-id="${db.id}"]`);
     }
     await expect(row).toHaveCount(1);
-    await expect(row.getByText(db.alignment === "HERO" ? "Hero" : "Villain")).toBeVisible();
+    await expect(
+      row.getByText({ HERO: "Hero", VILLAIN: "Villain", ANTIHERO: "Antihero" }[db.alignment]!, {
+        exact: true,
+      })
+    ).toBeVisible();
 
     const api = fresh.request;
     // Position matches the API's authoritative listing (retried: other tests add characters).
@@ -173,7 +185,8 @@ test.describe("shared character page (full journey)", () => {
         return index + 1 === shown && entries[index]?.rank === shown;
       })
       .toBe(true);
-    expect((await boardEntries(api, other)).some((e) => e.id === db.id)).toBe(false);
+    for (const other of others)
+      expect((await boardEntries(api, other)).some((e) => e.id === db.id)).toBe(false);
     expect((await boardEntries(api, "all")).some((e) => e.id === db.id)).toBe(true);
 
     // 9: open it from the leaderboard.

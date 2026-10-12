@@ -13,6 +13,7 @@ import type {
   WheelId,
 } from "@/lib/client/spin-api";
 import { REVEAL_ORDER, WHEEL_IDS } from "@/lib/client/spin-state";
+import { PLAYER_NAME_STORAGE_KEY } from "@/lib/players/display-name";
 import {
   antiheroResult,
   character,
@@ -129,8 +130,13 @@ const sleep = (ms: number) => act(async () => new Promise((r) => setTimeout(r, m
 
 beforeEach(() => {
   vi.stubGlobal("crypto", { ...crypto, randomUUID: () => "00000000-0000-4000-8000-000000000001" });
+  // A returning player: the display name (ADR-036) is remembered on this device.
+  window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, "Test Player");
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  window.localStorage.clear();
+});
 
 describe("one click runs the whole roulette", () => {
   it("first visit: no session lookup, one 'Spin Your Destiny' button, no wheel buttons", async () => {
@@ -139,6 +145,33 @@ describe("one click runs the whole roulette", () => {
     expect(api.getCurrent).not.toHaveBeenCalled();
     expect(spinButton()).toBeInTheDocument();
     expect(within(card("strength")).queryByRole("button")).toBeNull();
+  });
+
+  it("requires a valid display name before the first spin, then sends it (ADR-036)", async () => {
+    window.localStorage.clear();
+    const api = fakeApi();
+    await renderSpin(api);
+    const field = screen.getByLabelText("Your display name");
+    expect(field).toHaveValue("");
+    fireEvent.click(spinButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("Enter a display name");
+    expect(field).toHaveFocus();
+    expect(api.start).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "Admin" } });
+    fireEvent.click(spinButton());
+    expect(await screen.findByRole("alert")).toHaveTextContent("isn't allowed");
+    expect(api.start).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: "  Night  Owl " } });
+    fireEvent.click(spinButton());
+    await waitFor(() => expect(api.start).toHaveBeenCalledWith(expect.any(String), "Night Owl"));
+    expect(window.localStorage.getItem(PLAYER_NAME_STORAGE_KEY)).toBe("Night Owl");
+  });
+
+  it("prefills the name remembered on this device", async () => {
+    await renderSpin(fakeApi());
+    expect(screen.getByLabelText("Your display name")).toHaveValue("Test Player");
   });
 
   it("one click reveals all 11 in order (alignment last) with reactions, then the card", async () => {
@@ -284,6 +317,20 @@ describe("pause, skip, failure and resume", () => {
     await waitForCard();
     expect(api.complete).toHaveBeenCalledTimes(1);
     expect(revealedIds()).toHaveLength(11);
+  });
+
+  it("'Create another character' starts a new session with the same name", async () => {
+    const api = fakeApi();
+    await renderSpin(api);
+    fireEvent.click(spinButton());
+    await waitFor(() => expect(revealedIds().length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    await sleep(30);
+    fireEvent.click(screen.getByRole("button", { name: "Skip to the end" }));
+    await waitForCard();
+    fireEvent.click(screen.getByRole("button", { name: "Create another character" }));
+    await waitFor(() => expect(api.start).toHaveBeenCalledTimes(2));
+    expect(api.start).toHaveBeenLastCalledWith(expect.any(String), "Test Player");
   });
 
   it("a failed reveal shows an error, never a result, and Continue retries it", async () => {

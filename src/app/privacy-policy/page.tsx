@@ -41,8 +41,9 @@ export default function PrivacyPolicyPage() {
 
       <h2>What we store and why</h2>
       <p>
-        There are no accounts, and you don&apos;t need to give us your name, phone number or email
-        address to play. We do process a small amount of data, in three groups.
+        There are no accounts, and you don&apos;t need to give us your real name, phone number or
+        email address to play; the only thing you type in is a display name of your choice. We do
+        process a small amount of data, in three groups.
       </p>
       <h3>To run the game</h3>
       <ul>
@@ -50,14 +51,21 @@ export default function PrivacyPolicyPage() {
           <strong>Your character.</strong> When you press spin, our server decides and stores the
           whole character: a generated name, alignment, stats, traits, score and rarity, plus the
           Save or Destroy choice for an antihero. It also keeps a step-by-step record of each reveal
-          so results can be checked and replayed exactly. The character itself contains no details
-          about you.
+          so results can be checked and replayed exactly. Apart from the display name below, the
+          character contains no details about you.
         </li>
         <li>
           <strong>A session cookie</strong> (<code>sd_session</code>) lets you resume an unfinished
           character for up to 7 days. It holds a random value that links your browser to that game
           session; our database keeps only a one-way hash of it. Details are in the{" "}
           <Link href="/cookie-policy">cookie policy</Link>.
+        </li>
+        <li>
+          <strong>Your display name.</strong> You choose it before your first spin. It is stored
+          with each character you make and shown publicly with it, on the character&apos;s page and
+          the leaderboards, for as long as the character is public. Choose a nickname rather than
+          your real name. Your browser also remembers the last name you used in local storage, so
+          you don&apos;t have to type it again; you can clear it at any time.
         </li>
         <li>
           <strong>Reports.</strong> &ldquo;Report this character&rdquo; stores the character and the
@@ -129,7 +137,8 @@ export default function PrivacyPolicyPage() {
         </li>
         <li>
           Finished characters are kept, and stay public on their page and the leaderboards unless a
-          moderator removes them. They contain no personal information.
+          moderator removes them, together with the display name you chose for them. To have a
+          display name removed, contact us with a link to the character.
         </li>
         <li>Rate-limit counters: an hour at most.</li>
         <li>
@@ -181,7 +190,7 @@ export default function PrivacyPolicyPage() {
       <h2>Your data, your requests</h2>
       <p>
         You can ask what we hold about you, ask us to correct it or remove it, or raise a concern.
-        Because characters don&apos;t identify anyone, the quickest way is to email {contact}
+        Because there are no accounts, the quickest way is to email {contact}
         {contactForm ? (
           <>
             {" "}

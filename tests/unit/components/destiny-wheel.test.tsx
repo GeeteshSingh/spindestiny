@@ -37,6 +37,6 @@ describe("DestinyWheel SVG", () => {
   });
 
   it("keeps one segment per wheel", () => {
-    expect(render().match(/d="M[^"]* A190 190 [^"]*"/g)).toHaveLength(11);
+    expect(render().match(/d="M[^"]* A178 178 [^"]*"/g)).toHaveLength(11);
   });
 });

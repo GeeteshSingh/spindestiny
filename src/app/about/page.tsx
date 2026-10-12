@@ -1,12 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DocumentPage } from "@/components/layout/document-page";
-import { OperatorFact } from "@/components/legal/operator-fact";
+import { siteConfig } from "@/config/site";
 import { loadBusiness } from "@/lib/server/business";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "What SpinDestiny is, who runs it, and how it stays free.",
+  description: `What SpinDestiny is, how it stays free, and who makes it: ${siteConfig.operator.name}.`,
 };
 
 export default function AboutPage() {
@@ -46,10 +46,17 @@ export default function AboutPage() {
         See <Link href="/refund-policy">refunds and donations</Link>.
       </p>
 
-      <h2>Who runs it</h2>
+      <h2>Who makes it</h2>
       <p>
-        SpinDestiny is run by <OperatorFact value={b.operatorName} />. Ways to get in touch are on
-        the <Link href="/contact">contact page</Link>.
+        SpinDestiny is made and run by {b.operatorName}, {siteConfig.operator.background}. It is
+        built with Next.js, TypeScript and PostgreSQL.
+      </p>
+      <p>
+        More of {b.operatorName}&apos;s work is on{" "}
+        <a href={siteConfig.operator.githubUrl} rel="me noopener">
+          GitHub
+        </a>
+        . Ways to get in touch are on the <Link href="/contact">contact page</Link>.
       </p>
     </DocumentPage>
   );

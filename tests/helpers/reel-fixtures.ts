@@ -30,6 +30,7 @@ export function characterRow(
     id: `c${String(seed).padStart(11, "0")}`.slice(0, 12),
     sessionId: "00000000-0000-4000-8000-000000000001",
     name: g.name,
+    playerName: null,
     alignment: toDbAlignment(g.alignment),
     ...g.stats,
     powerId: g.traits.power.optionId,

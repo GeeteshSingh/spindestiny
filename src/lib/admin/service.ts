@@ -332,7 +332,12 @@ export async function recentCharacters(db: PrismaClient, query: string | undefin
       ...(q
         ? PUBLIC_ID_PATTERN.test(q)
           ? { id: q }
-          : { name: { contains: q, mode: "insensitive" } }
+          : {
+              OR: [
+                { name: { contains: q, mode: "insensitive" } },
+                { playerName: { contains: q, mode: "insensitive" } },
+              ],
+            }
         : {}),
     },
     orderBy: { completedAt: "desc" },
@@ -340,6 +345,7 @@ export async function recentCharacters(db: PrismaClient, query: string | undefin
     select: {
       id: true,
       name: true,
+      playerName: true,
       alignment: true,
       score: true,
       rarity: true,

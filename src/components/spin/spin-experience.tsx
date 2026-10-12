@@ -27,6 +27,12 @@ import {
   type SpinState,
 } from "@/lib/client/spin-state";
 import { withArticle } from "@/lib/format";
+import {
+  checkDisplayName,
+  DISPLAY_NAME_MAX,
+  DISPLAY_NAME_MESSAGES,
+  PLAYER_NAME_STORAGE_KEY,
+} from "@/lib/players/display-name";
 import { AntiheroChoice } from "./antihero-choice";
 import { RouletteStage, spinTicks } from "./roulette-stage";
 import { ShareButton } from "./share-button";
@@ -125,6 +131,18 @@ export function SpinExperience({
   const previous = useRef(state);
   const characterHeading = useRef<HTMLHeadingElement>(null);
   const pauseButton = useRef<HTMLButtonElement>(null);
+  const nameInput = useRef<HTMLInputElement>(null);
+  const [playerName, setPlayerName] = useState("");
+  const [nameError, setNameError] = useState<string | null>(null);
+
+  // Prefill the last name used on this device (a convenience; never required).
+  useEffect(() => {
+    try {
+      setPlayerName(window.localStorage.getItem(PLAYER_NAME_STORAGE_KEY) ?? "");
+    } catch {
+      // Storage blocked: the player just types it.
+    }
+  }, []);
 
   const complete = showCharacter(state);
   const choosing = showChoice(state);
@@ -171,6 +189,25 @@ export function SpinExperience({
   function onRun() {
     sound.unlock(); // inside the click: browsers only allow audio after a user gesture
     void run();
+  }
+
+  /** Starts a new character: the display name is required and checked first (ADR-036). */
+  function onStart() {
+    const check = checkDisplayName(playerName);
+    if (!check.ok) {
+      setNameError(DISPLAY_NAME_MESSAGES[check.problem]);
+      nameInput.current?.focus();
+      return;
+    }
+    setNameError(null);
+    setPlayerName(check.name);
+    try {
+      window.localStorage.setItem(PLAYER_NAME_STORAGE_KEY, check.name);
+    } catch {
+      // Not remembered on this device; nothing else depends on it.
+    }
+    sound.unlock();
+    void run(check.name);
   }
 
   function onChoose(path: "save" | "destroy") {
@@ -224,7 +261,7 @@ export function SpinExperience({
 
         <section
           aria-labelledby="roulette-title"
-          className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
+          className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start"
         >
           <h2 id="roulette-title" className="sr-only">
             Roulette
@@ -244,16 +281,52 @@ export function SpinExperience({
             }
           />
 
-          <div className="flex flex-col gap-4 rounded-card border border-line bg-surface p-5">
+          <div className="flex flex-col gap-4 border-t border-line pt-5 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
             {needsStart ? (
-              <Button
-                size="lg"
-                onClick={onRun}
-                aria-disabled={starting || undefined}
-                aria-busy={starting || undefined}
+              <form
+                noValidate
+                className="flex flex-col gap-3"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!starting) onStart();
+                }}
               >
-                {starting ? "Starting…" : "Spin Your Destiny"}
-              </Button>
+                <label htmlFor="player-name" className="text-sm font-bold text-ink">
+                  Your display name
+                </label>
+                <input
+                  ref={nameInput}
+                  id="player-name"
+                  name="playerName"
+                  type="text"
+                  autoComplete="nickname"
+                  maxLength={DISPLAY_NAME_MAX}
+                  value={playerName}
+                  onChange={(e) => setPlayerName(e.target.value)}
+                  aria-invalid={nameError ? true : undefined}
+                  aria-describedby={
+                    nameError ? "player-name-hint player-name-error" : "player-name-hint"
+                  }
+                  className="field"
+                />
+                <p id="player-name-hint" className="text-xs text-ink-muted">
+                  Shown publicly with your character on its page and the leaderboards. Pick a
+                  nickname, not your full real name.
+                </p>
+                {nameError ? (
+                  <p id="player-name-error" role="alert" className="text-sm text-danger">
+                    {nameError}
+                  </p>
+                ) : null}
+                <Button
+                  type="submit"
+                  size="lg"
+                  aria-disabled={starting || undefined}
+                  aria-busy={starting || undefined}
+                >
+                  {starting ? "Starting…" : "Spin Your Destiny"}
+                </Button>
+              </form>
             ) : null}
             {canContinue ? (
               <Button size="lg" onClick={onRun}>
@@ -306,7 +379,7 @@ export function SpinExperience({
                       value={option}
                       checked={style === option}
                       onChange={() => setStyle(option)}
-                      className="accent-hero"
+                      className="accent-accent"
                     />
                     {option === "casino" ? "Casino" : "Cinematic"}
                   </label>
@@ -355,7 +428,7 @@ export function SpinExperience({
               ) : null}
               <Button
                 variant="secondary"
-                onClick={onRun}
+                onClick={onStart}
                 aria-disabled={starting || undefined}
                 aria-busy={starting || undefined}
               >
@@ -373,10 +446,10 @@ export function SpinExperience({
 
       <Container>
         <section aria-labelledby="board-title">
-          <h2 id="board-title" className="mb-4 font-display text-2xl font-bold text-ink">
+          <h2 id="board-title" className="mb-6 font-display text-3xl text-ink">
             Results
           </h2>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,14rem),1fr))] gap-3">
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-x-6 gap-y-8">
             {ordered.map((wheel) => {
               const id = wheel.id as WheelId;
               return (

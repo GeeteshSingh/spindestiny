@@ -41,14 +41,14 @@ const key = "0f8b1c2d-3e4f-4a5b-8c6d-7e8f9a0b1c2d";
 describe("start", () => {
   it("POSTs to /api/sessions with the key only in the Idempotency-Key header", async () => {
     const { api, calls } = setup([json(201, { outcome: "created", session })]);
-    const result = await api.start(key);
+    const result = await api.start(key, "Test Player");
     expect(result).toEqual({ ok: true, data: { outcome: "created", session } });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("/api/sessions");
     expect(calls[0]!.url).not.toContain(key);
     expect(calls[0]!.init.method).toBe("POST");
     expect((calls[0]!.init.headers as Record<string, string>)["Idempotency-Key"]).toBe(key);
-    expect(calls[0]!.init.body).toBeUndefined();
+    expect(calls[0]!.init.body).toBe(JSON.stringify({ playerName: "Test Player" }));
     expect(calls[0]!.init.credentials).toBe("same-origin");
   });
 
@@ -58,7 +58,7 @@ describe("start", () => {
       "hang",
       json(200, { outcome: "replayed", session }),
     ]);
-    const result = await api.start(key);
+    const result = await api.start(key, "Test Player");
     expect(result.ok).toBe(true);
     expect(calls).toHaveLength(3);
     for (const call of calls) {
@@ -68,7 +68,7 @@ describe("start", () => {
 
   it("retries 5xx but gives up after maxAttempts with a retryable error", async () => {
     const { api, calls } = setup([json(500, {}), json(503, {}), json(502, {})]);
-    const result = await api.start(key);
+    const result = await api.start(key, "Test Player");
     expect(calls).toHaveLength(3);
     expect(result).toMatchObject({ ok: false, error: { kind: "server", retryable: true } });
   });
@@ -78,7 +78,7 @@ describe("start", () => {
     [403, { error: { code: "forbidden" } }, "invalid"],
   ])("does not retry %i", async (status, body, kind) => {
     const { api, calls } = setup([json(status, body)]);
-    const result = await api.start(key);
+    const result = await api.start(key, "Test Player");
     expect(calls).toHaveLength(1);
     expect(result).toMatchObject({ ok: false, error: { kind, retryable: false } });
   });
@@ -87,7 +87,7 @@ describe("start", () => {
     const { api, calls } = setup([
       json(429, { error: { code: "rate_limited" } }, { "Retry-After": "42" }),
     ]);
-    const result = await api.start(key);
+    const result = await api.start(key, "Test Player");
     expect(calls).toHaveLength(1);
     expect(result).toMatchObject({
       ok: false,
@@ -97,7 +97,7 @@ describe("start", () => {
 
   it("treats a timeout on every attempt as a retryable timeout", async () => {
     const { api, calls } = setup(["hang", "hang", "hang"]);
-    const result = await api.start(key);
+    const result = await api.start(key, "Test Player");
     expect(calls).toHaveLength(3);
     expect(result).toMatchObject({ ok: false, error: { kind: "timeout", retryable: true } });
   });

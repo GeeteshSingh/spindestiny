@@ -111,6 +111,7 @@ async function completedCharacter(seed: number) {
   const started = await api.startSession(
     new NextRequest(`${ORIGIN}/api/sessions`, {
       method: "POST",
+      body: JSON.stringify({ playerName: "Test Player" }),
       headers: { origin: ORIGIN, "idempotency-key": randomUUID() },
     })
   );

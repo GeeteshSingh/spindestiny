@@ -22,7 +22,7 @@ export default async function AdminCharactersPage({
       <form className="mt-6 flex flex-wrap items-end gap-3" role="search">
         <div>
           <label htmlFor="q" className="font-bold text-ink">
-            Find by id or name
+            Find by id, character or player name
           </label>
           <input
             id="q"
@@ -56,6 +56,7 @@ export default async function AdminCharactersPage({
                 )}
               </p>
               <p className="text-sm text-ink-muted">
+                {c.playerName ? `by ${c.playerName} · ` : ""}
                 {c.id} · {c.alignment.toLowerCase()} · score {c.score} ·{" "}
                 {c.completedAt ? formatDate(c.completedAt.toISOString()) : ""}
                 {c.hiddenAt ? " · hidden" : ""}
