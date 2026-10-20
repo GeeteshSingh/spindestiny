@@ -1,6 +1,8 @@
+import { fetchRealmPowerMeasure, type RealmPowerMeasure } from "@/lib/leaderboard/power-measure";
 import { headers } from "next/headers";
 import { cache } from "react";
 import { findPublicCharacter } from "@/lib/characters/public-query";
+import { findBattleByPublicId, type PublicBattleView } from "@/lib/battles/repository";
 import type { PublicCharacter } from "@/lib/characters/public-view";
 import { getDb } from "@/lib/db";
 import { CURRENT_RULES } from "@/lib/generation/rules";
@@ -16,6 +18,10 @@ import { logFailure } from "@/lib/server/log";
 
 export const getPublicCharacter = cache((id: string): Promise<PublicCharacter | null> =>
   findPublicCharacter(getDb(), CURRENT_RULES, id)
+);
+
+export const getPublicBattle = cache((publicId: string): Promise<PublicBattleView | null> =>
+  findBattleByPublicId(getDb(), publicId)
 );
 
 /** Exact ranks on the combined board and on the character's side, if listed. */
@@ -52,6 +58,10 @@ export function getLeaderboardPage(
   limit = LEADERBOARD_PAGE_SIZE
 ) {
   return listLeaderboard(getDb(), { board, cursor, limit });
+}
+
+export function getLeaderboardPowerMeasure(): Promise<RealmPowerMeasure> {
+  return fetchRealmPowerMeasure(getDb());
 }
 
 /**

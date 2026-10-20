@@ -493,3 +493,37 @@ describe("advertising (Phase 9)", () => {
     expect(document.querySelectorAll("script[src]")).toHaveLength(0);
   });
 });
+
+describe("battle arena callout banner", () => {
+  it("renders battle arena link for villain to /arena?villainId=...", async () => {
+    const api = fakeApi();
+    await renderSpin(api);
+    fireEvent.click(spinButton());
+    await waitForCard();
+    expect(
+      screen.getByText("Do you want to test your character and see if Villains win?")
+    ).toBeInTheDocument();
+    const link = screen.getByRole("link", { name: /Test in Battle Arena/i });
+    expect(link).toHaveAttribute("href", expect.stringContaining("/arena?villainId="));
+  });
+
+  it("renders dual mankind support/destroy choices for antihero", async () => {
+    const api = fakeApi({}, { antihero: true });
+    await renderSpin(api);
+    fireEvent.click(spinButton());
+    const panel = await screen.findByTestId("antihero-choice", {}, { timeout: 10_000 });
+    fireEvent.click(within(panel).getByRole("button", { name: "Save Mankind" }));
+    await waitForCard();
+    expect(
+      screen.getByText("Do you want to support Mankind or destroy Mankind?")
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Support Mankind/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/arena?heroId=")
+    );
+    expect(screen.getByRole("link", { name: /Destroy Mankind/i })).toHaveAttribute(
+      "href",
+      expect.stringContaining("/arena?villainId=")
+    );
+  });
+});

@@ -1,3 +1,5 @@
+import { AlignmentPowerGraph } from "@/components/leaderboard/alignment-power-graph";
+import type { RealmPowerMeasure } from "@/lib/leaderboard/power-measure";
 import { Crown, Skull, Trophy } from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
@@ -9,7 +11,7 @@ import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { decodeCursor, encodeCursor, type LeaderboardPosition } from "@/lib/leaderboard/cursor";
 import type { Board } from "@/lib/leaderboard/query";
-import { getLeaderboardPage, logPageError } from "@/lib/server/public-data";
+import { getLeaderboardPage, getLeaderboardPowerMeasure, logPageError } from "@/lib/server/public-data";
 
 export type { Board };
 
@@ -200,11 +202,21 @@ export async function LeaderboardView({
 }) {
   const { title, lead } = copy[board];
   const pageKey = JSON.stringify((await searchParams).cursor ?? null);
+
+  let power: RealmPowerMeasure | null = null;
+  try {
+    power = await getLeaderboardPowerMeasure();
+  } catch (error) {
+    logPageError("leaderboard:power-measure", error);
+  }
+
   return (
     <>
       <PageHeader title={title} lead={lead} />
       <Container>
         <BoardTabs board={board} />
+
+        {power ? <AlignmentPowerGraph power={power} /> : null}
 
         <section aria-labelledby="ranking-title" className="mt-8">
           <h2 id="ranking-title" className="sr-only">

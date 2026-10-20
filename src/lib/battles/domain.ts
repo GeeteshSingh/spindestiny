@@ -13,6 +13,9 @@ export type FighterSnapshot = Readonly<{
   name: string;
   playerName: string | null;
   alignment: "hero" | "villain";
+  originalAlignment?: "hero" | "villain" | "antihero";
+  antiheroPath?: "save" | "destroy" | null;
+  portraitUrl?: string | null;
   stats: Stats;
   traits: Readonly<Record<TraitWheelId, Readonly<PublicTrait>>>;
   generationRulesVersion: number;
@@ -64,6 +67,9 @@ const snapshotSchema = z
     name: z.string().min(1),
     playerName: z.string().min(2).max(24).nullable(),
     alignment: z.enum(["hero", "villain"]),
+    originalAlignment: z.enum(["hero", "villain", "antihero"]).optional(),
+    antiheroPath: z.enum(["save", "destroy"]).nullable().optional(),
+    portraitUrl: z.string().nullable().optional(),
     stats: statsSchema,
     traits: z.strictObject({
       power: traitSchema,

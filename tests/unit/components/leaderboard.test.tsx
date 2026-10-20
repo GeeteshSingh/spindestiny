@@ -6,6 +6,7 @@ import { entry } from "../../helpers/public-fixtures";
 
 const data = vi.hoisted(() => ({
   getLeaderboardPage: vi.fn(),
+  getLeaderboardPowerMeasure: vi.fn(),
   logPageError: vi.fn(),
 }));
 vi.mock("@/lib/server/public-data", () => data);

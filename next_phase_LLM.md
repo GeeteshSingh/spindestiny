@@ -77,14 +77,14 @@ events. The result is available at a stable shareable battle URL.
 
 ### Invariants
 
--   Exactly two participants: one Hero and one Villain.
--   A character cannot fight itself.
--   A completed battle has an authoritative saved result.
--   The same normalized snapshots + rules version + initial state yield
-    the same event sequence and result.
--   Narration failure cannot invalidate a completed battle.
--   Existing character generation, scores and leaderboard results remain
-    unchanged.
+- Exactly two participants: one Hero and one Villain.
+- A character cannot fight itself.
+- A completed battle has an authoritative saved result.
+- The same normalized snapshots + rules version + initial state yield
+  the same event sequence and result.
+- Narration failure cannot invalidate a completed battle.
+- Existing character generation, scores and leaderboard results remain
+  unchanged.
 
 ### Out of scope
 
@@ -97,16 +97,16 @@ progression.
 
 Inspect and report the actual locations/contracts for:
 
--   Prisma schema/configuration and migration naming/order;
--   character models, alignment representation, six stats, power,
-    ability, weapon, companion, rarity, visibility/publication and
-    public serialization;
--   existing APIs, error envelopes, server-only conventions, rate
-    limiting and idempotency;
--   transaction/repository patterns and logging/redaction;
--   public IDs, sharing, page metadata and UI components;
--   Vitest/Playwright fixtures and deployment request limits;
--   existing LLM/provider dependencies, if any.
+- Prisma schema/configuration and migration naming/order;
+- character models, alignment representation, six stats, power,
+  ability, weapon, companion, rarity, visibility/publication and
+  public serialization;
+- existing APIs, error envelopes, server-only conventions, rate
+  limiting and idempotency;
+- transaction/repository patterns and logging/redaction;
+- public IDs, sharing, page metadata and UI components;
+- Vitest/Playwright fixtures and deployment request limits;
+- existing LLM/provider dependencies, if any.
 
 Report relevant files/symbols, public character contract, whether
 synchronous simulation/narration fits runtime limits, rate-limiting
@@ -119,7 +119,7 @@ schema.
 
 ## 3. Architecture
 
-``` mermaid
+```mermaid
 flowchart TD
     UI[Battle Arena UI] --> API[Next.js Battle API]
     API --> VALIDATE[Request and eligibility validation]
@@ -141,24 +141,24 @@ flowchart TD
 
 Responsibilities:
 
--   **UI:** fighter selection, timeline, health, reveal and share. Never
-    decides combat.
--   **Route handlers:** validate payloads, apply rate
-    limits/idempotency, call services and map errors.
--   **Character adapter:** reads authoritative characters, checks
-    eligibility and maps to stable snapshot types without mutation.
--   **Combat engine:** pure, deterministic, versioned TypeScript; no
-    DB/network/LLM/environment/time/random dependencies.
--   **Persistence:** atomically stores battle, exactly two
-    snapshots/participants, events and outcome.
--   **Narration:** describes committed events only; validates output and
-    uses fallback.
--   **Share page:** reads persisted data and never starts a fight or
-    calls the model.
+- **UI:** fighter selection, timeline, health, reveal and share. Never
+  decides combat.
+- **Route handlers:** validate payloads, apply rate
+  limits/idempotency, call services and map errors.
+- **Character adapter:** reads authoritative characters, checks
+  eligibility and maps to stable snapshot types without mutation.
+- **Combat engine:** pure, deterministic, versioned TypeScript; no
+  DB/network/LLM/environment/time/random dependencies.
+- **Persistence:** atomically stores battle, exactly two
+  snapshots/participants, events and outcome.
+- **Narration:** describes committed events only; validates output and
+  uses fallback.
+- **Share page:** reads persisted data and never starts a fight or
+  calls the model.
 
 Proposed conceptual modules, subject to existing conventions:
 
-``` text
+```text
 src/lib/battles/
   domain.ts
   rules-v1.ts
@@ -227,12 +227,12 @@ stop and report; do not invent data.
 
 ### Migration safety
 
--   Additive migration only; no drops, resets or mass updates.
--   Test against isolated local test DB.
--   No production migration without explicit owner approval.
--   Verify migration history through Prisma-supported workflow; do not
-    manually insert migration records.
--   Document deployment order and rollback implications.
+- Additive migration only; no drops, resets or mass updates.
+- Test against isolated local test DB.
+- No production migration without explicit owner approval.
+- Verify migration history through Prisma-supported workflow; do not
+  manually insert migration records.
+- Document deployment order and rollback implications.
 
 ## 5. Deterministic combat rules --- proposed, not yet approved
 
@@ -275,56 +275,59 @@ critical hits, elemental interactions or status effects.
 
 ### Proposed attribute mapping
 
-  -----------------------------------------------------------------------
-  Attribute                           Proposed role
-  ----------------------------------- -----------------------------------
-  Strength                            Base physical damage
+---
 
-  Speed                               Turn order and defined fast actions
+Attribute Proposed role
 
-  Intelligence                        Deterministic action priority or
-                                      defined ability effectiveness
+---
 
-  Durability                          Starting health and defined
-                                      resistance
+Strength Base physical damage
 
-  Stamina                             Ability limits/exhaustion only if
-                                      precisely modeled
+Speed Turn order and defined fast actions
 
-  Luck                                Deterministic passive/tie-break
-                                      modifier; no random roll in v1
+Intelligence Deterministic action priority or
+defined ability effectiveness
 
-  Primary power                       Signature ability mapping
+Durability Starting health and defined
+resistance
 
-  Secondary ability                   Supporting effect
+Stamina Ability limits/exhaustion only if
+precisely modeled
 
-  Weapon                              Bounded attack modifier/effect
+Luck Deterministic passive/tie-break
+modifier; no random roll in v1
 
-  Companion                           Bounded support effect
+Primary power Signature ability mapping
 
-  Alignment                           Narrative context; no automatic
-                                      alignment damage advantage by
-                                      default
-  -----------------------------------------------------------------------
+Secondary ability Supporting effect
+
+Weapon Bounded attack modifier/effect
+
+Companion Bounded support effect
+
+Alignment Narrative context; no automatic
+alignment damage advantage by
+default
+-----------------------------------------------------------------------
 
 Every implemented effect requires a precise formula and tests. Do not
 assign effects merely because they sound plausible.
 
 ### End conditions
 
--   Ends when one fighter reaches 0 HP or a fixed approved round cap.
--   At cap, compare remaining health percentage using integer-safe
-    arithmetic.
--   Exact tie policy is unresolved: owner must choose stable
-    deterministic tie-breaker (always a winner) or draw. Never ask the
-    LLM to choose.
--   Persist outcome and every authoritative event.
--   Same snapshots/rules/initial state produce exactly the same ordered
-    events and result.
--   No `Math.random()`, time-based game logic, nondeterministic ordering
-    or model output in the engine.
--   If future seeded randomness is desired, it requires a design
-    revision and persisted seed.
+- Ends when one fighter reaches 0 HP or a fixed approved round cap.
+- At cap, compare remaining health percentage using integer-safe
+  arithmetic.
+- Exact tie policy is unresolved: owner must choose stable
+  deterministic tie-breaker (always a winner) or draw. Never ask the
+  LLM to choose.
+- Persist outcome and every authoritative event.
+- Same snapshots/rules/initial state produce exactly the same ordered
+  events and result.
+- No `Math.random()`, time-based game logic, nondeterministic ordering
+  or model output in the engine.
+- If future seeded randomness is desired, it requires a design
+  revision and persisted seed.
 
 ### Balance gate
 
@@ -351,7 +354,7 @@ turning user-controlled text into instructions.
 
 ### Narration flow
 
-``` mermaid
+```mermaid
 flowchart TD
     EVENTS[Committed combat events] --> CONTEXT[Build minimal context]
     CONTEXT --> PROVIDER[LLM provider adapter]
@@ -368,7 +371,7 @@ strict schema and prose must remain within length limits.
 
 Illustrative schema:
 
-``` json
+```json
 {
   "segmentId": "round-2",
   "title": "The Shield Holds",
@@ -390,15 +393,15 @@ Use trusted event values and escape text.
 
 ### Idempotency and failure
 
--   Narration is tied to a completed battle and stable segment key.
--   Return stored narration on repeat requests.
--   Use safe concurrency/claiming if duplicate simultaneous requests are
-    possible.
--   Retry at most once for appropriate transient/format failures, then
-    fallback.
--   Never rerun combat to regenerate text.
--   Normal public GET/page views never call the LLM.
--   Provider failure cannot invalidate completed battle.
+- Narration is tied to a completed battle and stable segment key.
+- Return stored narration on repeat requests.
+- Use safe concurrency/claiming if duplicate simultaneous requests are
+  possible.
+- Retry at most once for appropriate transient/format failures, then
+  fallback.
+- Never rerun combat to regenerate text.
+- Normal public GET/page views never call the LLM.
+- Provider failure cannot invalidate completed battle.
 
 ## 7. Proposed API contracts
 
@@ -414,7 +417,7 @@ selection fields and stable pagination.
 
 Illustrative request:
 
-``` json
+```json
 {
   "heroCharacterId": "existing-character-id",
   "villainCharacterId": "existing-character-id",
@@ -427,7 +430,7 @@ alignment, score, winner or events.
 
 Illustrative response:
 
-``` json
+```json
 {
   "battleId": "public-battle-id",
   "combatStatus": "COMPLETED",
@@ -466,28 +469,30 @@ traces, SQL details, prompts or credentials.
 
 ## 8. Security, privacy, cost and reliability
 
--   Validate IDs, alignments, eligibility and visibility server-side.
--   Prevent self-battles and invalid fighter pairs.
--   Use existing server-side rate limiting and request idempotency.
--   Limit request/event/text/token sizes.
--   Keep provider credentials server-only, never `NEXT_PUBLIC_*`.
--   Treat character text and model output as untrusted.
--   Escape narrative before rendering.
--   Avoid logging secrets, full provider payloads or unnecessary
-    personal data.
--   Public link means public to anyone who has it unless actual access
-    control is implemented.
--   No free-form user battle prompts in v1.
+- Validate IDs, alignments, eligibility and visibility server-side.
+- Prevent self-battles and invalid fighter pairs.
+- Use existing server-side rate limiting and request idempotency.
+- Limit request/event/text/token sizes.
+- Keep provider credentials server-only, never `NEXT_PUBLIC_*`.
+- Treat character text and model output as untrusted.
+- Escape narrative before rendering.
+- Avoid logging secrets, full provider payloads or unnecessary
+  personal data.
+- Public link means public to anyone who has it unless actual access
+  control is implemented.
+- No free-form user battle prompts in v1.
 
 ### Cost estimate (illustrative only)
 
 Assume 2,000 input and 1,000 output tokens per battle:
 
-  Example input/output price per million tokens     Estimated model cost
-  ----------------------------------------------- ----------------------
-  \$0.15 / \$0.60                                               \$0.0009
-  \$1 / \$4                                                      \$0.006
-  \$3 / \$15                                                     \$0.021
+Example input/output price per million tokens Estimated model cost
+
+---
+
+\$0.15 / \$0.60 \$0.0009
+\$1 / \$4 \$0.006
+\$3 / \$15 \$0.021
 
 Formula:
 `(inputTokens * inputPricePerMillion + outputTokens * outputPricePerMillion) / 1_000_000`.
@@ -508,23 +513,23 @@ Do not install SDKs before approval.
 
 ## 9. UI requirements
 
--   Match SpinDestiny's existing dark-fantasy visual system; do not
-    create a generic SaaS redesign.
--   Reuse existing character cards/crests where appropriate.
--   Clearly label Hero and Villain and show existing stats/traits.
--   Prevent duplicate submissions while in flight.
--   Accessible labels, keyboard operation, visible focus, sufficient
-    contrast and reduced-motion support.
--   Animation is presentation only and cannot control server state.
--   Show useful loading, error, retry and fallback-narration states.
--   Timeline displays only saved events, with action, damage and
-    remaining HP derived from those events.
--   Share page uses stable public ID and saved data; refreshing yields
-    the same result.
--   Metadata uses approved saved public data; ordinary GET must not
-    trigger LLM generation.
--   Mobile layout must preserve readability and not rely on color alone
-    to indicate winner/health.
+- Match SpinDestiny's existing dark-fantasy visual system; do not
+  create a generic SaaS redesign.
+- Reuse existing character cards/crests where appropriate.
+- Clearly label Hero and Villain and show existing stats/traits.
+- Prevent duplicate submissions while in flight.
+- Accessible labels, keyboard operation, visible focus, sufficient
+  contrast and reduced-motion support.
+- Animation is presentation only and cannot control server state.
+- Show useful loading, error, retry and fallback-narration states.
+- Timeline displays only saved events, with action, damage and
+  remaining HP derived from those events.
+- Share page uses stable public ID and saved data; refreshing yields
+  the same result.
+- Metadata uses approved saved public data; ordinary GET must not
+  trigger LLM generation.
+- Mobile layout must preserve readability and not rely on color alone
+  to indicate winner/health.
 
 ## 10. Test plan
 
@@ -532,42 +537,42 @@ Use existing Vitest/Playwright conventions and fixtures.
 
 ### Engine unit tests
 
--   identical inputs =\> identical normalized events and result;
--   speed order and stable tie-break;
--   damage bounds and HP clamping;
--   legal/illegal actions;
--   effect/cooldown handling if implemented;
--   dead fighter cannot act;
--   round cap and approved tie policy;
--   invalid snapshot rejected;
--   monotonically increasing event sequence;
--   no random/time/model dependency.
+- identical inputs =\> identical normalized events and result;
+- speed order and stable tie-break;
+- damage bounds and HP clamping;
+- legal/illegal actions;
+- effect/cooldown handling if implemented;
+- dead fighter cannot act;
+- round cap and approved tie policy;
+- invalid snapshot rejected;
+- monotonically increasing event sequence;
+- no random/time/model dependency.
 
 ### Narration unit tests
 
--   valid output accepted; malformed JSON rejected;
--   unknown segment/event rejected;
--   length limits enforced;
--   prompt-injection text in character lore treated as data;
--   provider timeout/errors produce fallback;
--   output cannot mutate combat fields;
--   completed narrative reused;
--   concurrent requests cannot duplicate completed segments.
+- valid output accepted; malformed JSON rejected;
+- unknown segment/event rejected;
+- length limits enforced;
+- prompt-injection text in character lore treated as data;
+- provider timeout/errors produce fallback;
+- output cannot mutate combat fields;
+- completed narrative reused;
+- concurrent requests cannot duplicate completed segments.
 
 ### Integration tests
 
--   only eligible public Hero/Villain can battle;
--   self-battle rejected;
--   fake client stats ignored/rejected;
--   battle/participants/events commit atomically;
--   repeated idempotency key returns same result;
--   same key with conflicting payload rejected;
--   DB failure never returns false completion;
--   narration failure leaves completed battle intact;
--   public GET does not call engine/LLM;
--   migration works on isolated test DB;
--   existing generation/scoring/alignment/leaderboard contracts
-    unchanged.
+- only eligible public Hero/Villain can battle;
+- self-battle rejected;
+- fake client stats ignored/rejected;
+- battle/participants/events commit atomically;
+- repeated idempotency key returns same result;
+- same key with conflicting payload rejected;
+- DB failure never returns false completion;
+- narration failure leaves completed battle intact;
+- public GET does not call engine/LLM;
+- migration works on isolated test DB;
+- existing generation/scoring/alignment/leaderboard contracts
+  unchanged.
 
 ### Playwright journeys
 
@@ -584,13 +589,13 @@ than repeatedly running the full suite.
 
 ### Regression gates
 
--   Existing Vitest suite, lint, typecheck and production build pass.
--   Relevant existing Playwright tests pass or pre-existing failures are
-    documented with evidence.
--   Existing character generation, score, alignment, leaderboard and
-    sharing contracts remain unchanged.
--   No production DB or deployment touched without explicit
-    authorization.
+- Existing Vitest suite, lint, typecheck and production build pass.
+- Relevant existing Playwright tests pass or pre-existing failures are
+  documented with evidence.
+- Existing character generation, score, alignment, leaderboard and
+  sharing contracts remain unchanged.
+- No production DB or deployment touched without explicit
+  authorization.
 
 ## 11. Phased delivery
 
@@ -655,30 +660,30 @@ Do not silently decide unresolved points.
 
 ## 13. Acceptance criteria
 
--   [ ] Exactly one eligible Hero and one eligible Villain selected.
--   [ ] Server loads authoritative data; client cannot override
-    stats/alignment.
--   [ ] Same snapshots/rules version yield same combat events/result.
--   [ ] Engine alone determines winner.
--   [ ] Snapshots, participants, events and outcome persist atomically.
--   [ ] Stable share URL renders the same saved result after refresh.
--   [ ] LLM narrates committed events and output is validated.
--   [ ] LLM failure does not invalidate completed battle.
--   [ ] Successful narration is reused; ordinary page views incur no LLM
-    call.
--   [ ] Create/narration endpoints are rate-limited and idempotent as
-    appropriate.
--   [ ] Existing generation, score, alignment, sharing and leaderboard
-    contracts unchanged.
--   [ ] No paid battles, rewards or battle leaderboard.
--   [ ] Migration tested on isolated DB.
--   [ ] Automated checks and their actual results are reported.
--   [ ] No production migration, deploy, commit or push without explicit
-    approval.
+- [ ] Exactly one eligible Hero and one eligible Villain selected.
+- [ ] Server loads authoritative data; client cannot override
+      stats/alignment.
+- [ ] Same snapshots/rules version yield same combat events/result.
+- [ ] Engine alone determines winner.
+- [ ] Snapshots, participants, events and outcome persist atomically.
+- [ ] Stable share URL renders the same saved result after refresh.
+- [ ] LLM narrates committed events and output is validated.
+- [ ] LLM failure does not invalidate completed battle.
+- [ ] Successful narration is reused; ordinary page views incur no LLM
+      call.
+- [ ] Create/narration endpoints are rate-limited and idempotent as
+      appropriate.
+- [ ] Existing generation, score, alignment, sharing and leaderboard
+      contracts unchanged.
+- [ ] No paid battles, rewards or battle leaderboard.
+- [ ] Migration tested on isolated DB.
+- [ ] Automated checks and their actual results are reported.
+- [ ] No production migration, deploy, commit or push without explicit
+      approval.
 
 ## 14. Required phase report
 
-``` text
+```text
 Phase:
 Status: COMPLETE / BLOCKED / PARTIAL
 

@@ -1,13 +1,13 @@
 "use client";
 
-import { Pause, Play, SkipForward, Volume2, VolumeX } from "lucide-react";
+import { Crown, Pause, Play, SkipForward, Skull, Swords, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AdSlot } from "@/components/ads/ad-slot";
 import { CharacterCard } from "@/components/character/character-card";
 import { SupportSection } from "@/components/legal/support-section";
 import type { Donation } from "@/lib/server/business";
 import type { QrCode } from "@/lib/server/upi-qr";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { Notice } from "@/components/ui/notice";
 import { ANTIHERO_NARRATIVES, PATH_REACTIONS } from "@/config/reactions";
@@ -434,6 +434,91 @@ export function SpinExperience({
               >
                 {starting ? "Starting…" : "Create another character"}
               </Button>
+            </div>
+
+            {/* Arena Challenge Banner */}
+            <div className="mt-8 rounded-card border border-line-strong bg-surface p-6 shadow-xl" data-testid="arena-challenge">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-6">
+                <div className="space-y-1 text-center sm:text-left">
+                  <div className="flex items-center justify-center sm:justify-start gap-2">
+                    <Swords className="size-4 text-accent" />
+                    <span className="text-xs font-bold uppercase tracking-widest text-accent">
+                      The Battle Arena
+                    </span>
+                  </div>
+                  {state.character.alignment === "hero" ? (
+                    <>
+                      <h3 className="font-display text-xl text-ink">
+                        Do you want to test your character and see if Heroes win?
+                      </h3>
+                      <p className="text-sm text-ink-muted">
+                        Pitch {state.character.name} against a dread villain in deterministic 1v1 combat.
+                      </p>
+                    </>
+                  ) : state.character.alignment === "villain" ? (
+                    <>
+                      <h3 className="font-display text-xl text-ink">
+                        Do you want to test your character and see if Villains win?
+                      </h3>
+                      <p className="text-sm text-ink-muted">
+                        Unleash {state.character.name} against a valiant hero in deterministic 1v1 combat.
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <h3 className="font-display text-xl text-ink">
+                        Do you want to support Mankind or destroy Mankind?
+                      </h3>
+                      <p className="text-sm text-ink-muted">
+                        An Antihero answers to no throne. Choose which side to champion in the Battle Arena.
+                      </p>
+                    </>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-center gap-3 shrink-0">
+                  {state.character.alignment === "hero" ? (
+                    <ButtonLink
+                      href={`/arena?heroId=${state.character.id}`}
+                      variant="primary"
+                      size="lg"
+                    >
+                      <Swords className="size-4 mr-1.5" />
+                      Test in Battle Arena
+                    </ButtonLink>
+                  ) : state.character.alignment === "villain" ? (
+                    <ButtonLink
+                      href={`/arena?villainId=${state.character.id}`}
+                      variant="primary"
+                      size="lg"
+                    >
+                      <Swords className="size-4 mr-1.5" />
+                      Test in Battle Arena
+                    </ButtonLink>
+                  ) : (
+                    <>
+                      <ButtonLink
+                        href={`/arena?heroId=${state.character.id}`}
+                        variant="primary"
+                        size="md"
+                        className="bg-hero text-night hover:bg-hero/90"
+                      >
+                        <Crown className="size-4 mr-1.5" />
+                        Support Mankind
+                      </ButtonLink>
+                      <ButtonLink
+                        href={`/arena?villainId=${state.character.id}`}
+                        variant="primary"
+                        size="md"
+                        className="bg-villain text-night hover:bg-villain/90"
+                      >
+                        <Skull className="size-4 mr-1.5" />
+                        Destroy Mankind
+                      </ButtonLink>
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
             {support ? (
               <div className="mt-8">

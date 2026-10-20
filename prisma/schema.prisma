@@ -103,6 +103,7 @@ model Character {
   reports      ModerationReport[]
   reelRenders  ReelRender[]
   publications Publication[]
+  battleParticipations BattleParticipant[]
 
   @@index([season, score(sort: Desc), createdAt, id], map: "character_board_all", where: raw("\"completedAt\" IS NOT NULL AND \"hiddenAt\" IS NULL"))
   @@index([season, alignment, score(sort: Desc), createdAt, id], map: "character_board_side", where: raw("\"completedAt\" IS NOT NULL AND \"hiddenAt\" IS NULL"))
@@ -388,4 +389,82 @@ model AnalyticsDaily {
   entries   Int      @default(0)
 
   @@id([day, dimension, key])
+}
+
+// ---------------------------------------------------------------------------
+// AI Battle Arena (v1): 1 Hero vs 1 Villain deterministic combat persistence
+// ---------------------------------------------------------------------------
+
+enum BattleCombatStatus {
+  COMPLETED
+}
+
+enum BattleNarrationStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model Battle {
+  id              String                @id @default(uuid()) @db.Uuid
+  /// Public id: exactly 12 lowercase base36 characters (CHECK constraint).
+  publicId        String                @unique
+  idempotencyKey  String?               @unique
+  combatStatus    BattleCombatStatus    @default(COMPLETED)
+  narrationStatus BattleNarrationStatus @default(PENDING)
+  rulesVersion    String                @default("battle-v1")
+  winnerSide      Alignment
+  winnerCharId    String
+  victoryReason   String
+  roundCount      Int
+  eventCount      Int
+  createdAt       DateTime              @default(now())
+  completedAt     DateTime              @default(now())
+  participants    BattleParticipant[]
+  events          BattleEvent[]
+  narratives      BattleNarrative[]
+
+  @@index([createdAt(sort: Desc)])
+}
+
+model BattleParticipant {
+  id                String    @id @default(uuid()) @db.Uuid
+  battleId          String    @db.Uuid
+  battle            Battle    @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  characterId       String
+  character         Character @relation(fields: [characterId], references: [id], onDelete: Restrict)
+  side              Alignment
+  characterSnapshot Json
+  startingHealth    Int
+  finalHealth       Int
+  isWinner          Boolean
+
+  @@unique([battleId, side])
+  @@unique([battleId, characterId])
+}
+
+model BattleEvent {
+  id        String   @id @default(uuid()) @db.Uuid
+  battleId  String   @db.Uuid
+  battle    Battle   @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  sequence  Int
+  round     Int
+  eventType String
+  payload   Json
+
+  @@unique([battleId, sequence])
+  @@index([battleId, round])
+}
+
+model BattleNarrative {
+  id         String   @id @default(uuid()) @db.Uuid
+  battleId   String   @db.Uuid
+  battle     Battle   @relation(fields: [battleId], references: [id], onDelete: Cascade)
+  segmentKey String
+  narration  String   @db.Text
+  provider   String
+  tokenCount Int?
+  createdAt  DateTime @default(now())
+
+  @@unique([battleId, segmentKey])
 }

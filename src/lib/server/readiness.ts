@@ -17,7 +17,7 @@ import { logWarning } from "./log";
  */
 
 /** The newest migration in prisma/migrations (a unit test keeps this in sync). */
-export const LATEST_MIGRATION = "20261019000000_player_name";
+export const LATEST_MIGRATION = "20261020000000_battle_arena_v1";
 export const READINESS_TIMEOUT_MS = 4000;
 export const READINESS_CACHE_MS = 10_000;
 

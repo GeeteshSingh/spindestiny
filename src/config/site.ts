@@ -26,6 +26,7 @@ export type NavLink = { href: string; label: string };
 
 export const primaryNav: NavLink[] = [
   { href: "/spin", label: "Spin" },
+  { href: "/arena", label: "Arena" },
   { href: "/leaderboards", label: "Leaderboards" },
   { href: "/how-it-works", label: "How it works" },
   { href: "/about", label: "About" },
@@ -36,6 +37,7 @@ export const footerNav: { title: string; links: NavLink[] }[] = [
     title: "Play",
     links: [
       { href: "/spin", label: "Create a character" },
+      { href: "/arena", label: "Battle arena" },
       { href: "/leaderboards", label: "All characters" },
       { href: "/leaderboards/heroes", label: "Hero leaderboard" },
       { href: "/leaderboards/villains", label: "Villain leaderboard" },
